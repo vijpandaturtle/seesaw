@@ -43,8 +43,6 @@ image = (
         # which Lens and the pathways are written against.
         "transformer-lens==3.5.1",
         "transformers==5.12.1",
-        # feature_explain's SAE.
-        "sae-lens==6.44.4",
     )
     .pip_install(
         "python-dotenv",

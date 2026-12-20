@@ -5,7 +5,6 @@ task:
     (comparing a base model with its fine-tune, e.g. crosscoders or activation
     diffing across checkpoints). Every Lens tool runs on one model, so Scout should
     flag the gap rather than force-fit single-model tools as if adequate.
-    (Replaces the SAE-feature-search probe, which Lens can now answer.)
   question: >
     What changes inside GPT-2 Small when it is fine-tuned on movie reviews — which
     layers and features does fine-tuning alter most?

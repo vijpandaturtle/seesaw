@@ -19,9 +19,8 @@ def test_every_catalogued_tool_has_a_trust_entry(backend):
 
 
 def test_kind_sets_the_plain_strength():
-    assert assess("logit_lens", {}, backend="seesaw")["strength"] == "Correlational"
-    assert assess("attribution_patching", {}, backend="seesaw")["strength"] == "Estimate"
-    assert assess("head_patching", {}, backend="seesaw")["strength"] == "Causal"
+    assert assess("linear_probe", {}, backend="seesaw")["strength"] == "Correlational"
+    assert assess("directional_ablation", {}, backend="seesaw")["strength"] == "Causal"
 
 
 def test_a_missing_required_control_makes_the_result_incomplete():
@@ -45,13 +44,12 @@ def test_optional_controls_never_make_a_result_incomplete():
 
 
 def test_few_prompts_are_flagged_but_single_example_tools_are_not():
-    thin = assess("head_patching", {}, n_prompts=3, backend="seesaw")
+    thin = assess("directional_ablation", {}, n_prompts=3, backend="seesaw")
     assert "3 prompts" in thin["label"]
     assert any("not for the behaviour in general" in c for c in thin["caveats"])
-    assert "prompt" not in assess("circuit_tracing", {}, n_prompts=1, backend="seesaw")["label"]
 
 
 def test_a_probe_refuses_too_few_prompts():
     assert refusal("linear_probe", 3, backend="seesaw")
     assert refusal("linear_probe", 4, backend="seesaw") is None
-    assert refusal("head_patching", 1, backend="seesaw") is None
+    assert refusal("directional_ablation", 1, backend="seesaw") is None

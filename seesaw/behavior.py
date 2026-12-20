@@ -9,20 +9,20 @@ output they saw and something they need to do about it. So a job starts from:
 - examples: real prompts where the model does it, with what it said;
 - non-examples: the closest prompts where it doesn't;
 - the action: what to do about it. One of the use-case areas
-  (seesaw.use_cases.AREAS): monitor it at runtime, audit where it comes from,
-  fix it, or understand how the model does it.
+  (seesaw.use_cases.AREAS): build a probe that monitors it at runtime, or
+  check that what a probe reads is something the model uses.
 
 Only the behavior is required. The examples pin down what it means far better
 than any description, and give Scout something to vary instead of inventing
 prompts from nothing, which is where generated data goes formulaic. The
 action narrows the methods to that area's use cases and decides what the
-result is scored on: a detector against text-only baselines, a fix against
-prompting, and so on.
+result is scored on: a probe against text-only baselines, or a probe's
+direction against random directions.
 
 The rest is stored as params["behavior"]:
 
     {"examples": [{"prompt": "...", "output": "..."}, ...],
-     "non_examples": [...], "action": "monitor" | "audit" | "fix" | "understand"}
+     "non_examples": [...], "action": "monitor" | "check"}
 
 `clean` checks it, `load` reads it from a YAML or JSON file, and `brief`
 turns it into the section of Scout's brief that says what to investigate.
@@ -35,7 +35,7 @@ from pathlib import Path
 
 KEYS = ("examples", "non_examples", "action")
 # What the user can do about a behavior: the use-case areas, in display order.
-ACTIONS = ("monitor", "audit", "fix", "understand")
+ACTIONS = ("monitor", "check")
 # Long enough for a real conversation, short enough to keep Scout's brief readable.
 MAX_TEXT = 4000
 MAX_EXAMPLES = 20
@@ -164,12 +164,8 @@ def _action_brief(action: str) -> list[str]:
         lines.append("The use cases for that, with the pathways that do them:")
         for name, u in cases:
             lines.append(f"- {u.title} (`{name}`): {', '.join(f'`{p}`' for p in u.pathways)}. "
-                         + (f"Scored by {u.metric}; compared with {u.baseline}."
-                            if action != "understand" else f"Reports {u.metric}."))
+                         f"Scored by {u.metric}; compared with {u.baseline}.")
         lines.append("")
-    if action == "understand":
-        lines.append("There is no outcome to beat: explain how the model does it.")
-    else:
-        lines.append("Aim the plan at that: say how the result will be scored, and include the "
-                     "baseline without interpretability it has to beat.")
+    lines.append("Aim the plan at that: say how the result will be scored, and include the "
+                 "baseline without interpretability it has to beat.")
     return lines

@@ -13,10 +13,8 @@ Lens:
 
 Only JSON crosses to Modal, so a step can't hand the next one a Python
 object. The tools take what rebuilds it instead: the prompts a direction is
-fitted on and its layer (steering_vector, directional_ablation), the pairs
-LEACE fits on (leace_erasure), the layer whose SAE to load (the feature
-tools), the other model's name (model_diff). An edit (ROME, a baked
-direction, LEACE erasers) is made, measured and undone inside one call. A
+fitted on and its layer (steering_vector, directional_ablation). An edit (a
+baked direction) is made, measured and undone inside one call. A
 result's data is round-tripped through JSON in-process too, so a pathway
 reads exactly the same thing whichever way it ran.
 """
@@ -57,17 +55,6 @@ class Tools:
         from transformer_lens.loading_from_pretrained import get_pretrained_model_config
 
         return get_pretrained_model_config(self.model).n_layers
-
-    def token_lengths(self, prompts: list[str]) -> list[int]:
-        """Each prompt's length in tokens (BOS included), without running the model."""
-        if not self.by_name:
-            return [self.model.to_tokens(p).shape[1] for p in prompts]
-        from .catalog import _tokenizer
-
-        tokenizer = _tokenizer(self.model)
-        if tokenizer is None:
-            raise ToolFailed(f"no tokenizer for {self.model}")
-        return [len(tokenizer.encode(p, add_special_tokens=False)) + 1 for p in prompts]
 
     def __call__(self, tool: str, prompts: list[str], **kwargs) -> InterpResult:
         """Run registry tool `tool` on `prompts` with `kwargs`, and return its data and plots.

@@ -19,8 +19,8 @@ def retire_model(model_name: str, model) -> None:
 
     The sandbox can't kill the timed-out thread, and it keeps running on the
     shared model, with its hooks attached. The next experiment then runs
-    through those hooks: a stuck image_token_ablation's mask was applied to
-    another prompt's activations ("mask [1, 749] … tensor [1, 745, …]").
+    through those hooks, so a stuck intervention's edit would land on another
+    prompt's activations.
 
     So the model is dropped from the cache (the next get_model loads a clean
     copy), and every module of the old one gets a pre-hook that raises. The
@@ -31,7 +31,7 @@ def retire_model(model_name: str, model) -> None:
     for key, cached in list(_MODEL_CACHE.items()):
         if key[1] == model_name and cached is model:
             del _MODEL_CACHE[key]
-    # A TransformerLens model is the module; a lever handle wraps one in .model.
+    # A TransformerLens model is the module; a wrapper may hold one in .model.
     root = model if isinstance(model, nn.Module) else getattr(model, "model", None)
     if not isinstance(root, nn.Module):
         return
@@ -44,10 +44,7 @@ def retire_model(model_name: str, model) -> None:
 
 
 def get_model(model_name: str):
-    """Load the model for the active interp backend, caching it after first load.
-
-    seesaw: a TransformerLens HookedTransformer. lever: a lever handle around
-    the unmodified Hugging Face model (seesaw.vlm.load picks VLM or CLIP).
+    """Load a TransformerLens HookedTransformer, caching it after first load.
 
     Note: use_attn_result is intentionally NOT set — it conflicts with
     refactor_factored_attn_matrices. Tools that need per-head outputs use
@@ -62,13 +59,6 @@ def get_model(model_name: str):
     backend = active_backend()
     key = (backend, model_name)
     if key in _MODEL_CACHE:
-        return _MODEL_CACHE[key]
-    if backend == "lever":
-        from seesaw import vlm
-
-        print(f"⏳ Loading {model_name} through lever...")
-        _MODEL_CACHE[key] = vlm.load(model_name)
-        print(f"✅ {model_name} — {type(_MODEL_CACHE[key]).__name__}")
         return _MODEL_CACHE[key]
     print(f"⏳ Loading {model_name}...")
     model = HookedTransformer.from_pretrained(model_name, **tl_load_kwargs(model_name))

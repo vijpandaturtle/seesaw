@@ -1,5 +1,10 @@
 # Seesaw research methodology: evidence tiers
 
+> **Note (2026-12):** this draft predates Seesaw's narrowing to probes. Its tables still name the
+> circuit, SAE and lever tools that were removed; the six tools left are in `shared/lens_tools.py`.
+> The tier idea still applies: a probe result is correlational until `directional_ablation` or
+> `steering_vector` backs it.
+
 **Status:** draft for discussion · **Touches:** Scout's plan template, Lens's run order, Quill's
 critique, `shared/lens_tools.py`, the eval suite
 

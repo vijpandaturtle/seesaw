@@ -26,6 +26,7 @@ from seesaw.pathways.result import PathwayResult
 
 IOI = {
     "prompts": ["When Mary and John went to the store, John gave a drink to"],
+    "counterfactual_prompts": ["When Mary and John went to the store, Mary gave a drink to"],
     "positive_tokens": [" Mary"],
     "negative_tokens": [" John"],
 }
@@ -191,9 +192,9 @@ def at_lens(jobs, tmp_path, monkeypatch):
     monkeypatch.setattr(lens_client, "run_lens", fake_lens)
     monkeypatch.setattr(catalog, "_tokenizer", lambda model: None)
     (plan := tmp_path / "plan.md").write_text("# Research Plan: IOI\n")
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
     jobs.update(job.id, stage="lens", plan_path=str(plan),
-                params=json.dumps({"pathway": "circuit_discovery", "pathway_params": IOI}))
+                params=json.dumps({"pathway": "concept_direction", "pathway_params": IOI}))
     return job.id
 
 
@@ -201,7 +202,7 @@ def test_lens_records_its_stage_the_pathways_steps_and_status(jobs, events, at_l
     from orchestrator.src import worker
 
     def fake_run(name, model_name, params, output_dir):
-        result = PathwayResult(pathway=name, verdict="circuit_found")
+        result = PathwayResult(pathway=name, verdict="uses_direction")
         step = type("R", (), {"plot_paths": [], "data": {"logit_diff": 3.51, "top": ["L9H9"]}})()
         result.steps["direct_logit_attribution"] = step
         result.steps["head_patching"] = type("R", (), {"plot_paths": [], "data": {}})()
@@ -216,7 +217,7 @@ def test_lens_records_its_stage_the_pathways_steps_and_status(jobs, events, at_l
     assert cost["name"] == "lens cost" and cost["data"]["stage"] == "lens"
     assert (stage["name"], stage["status"]) == ("lens", "ok")
     assert pathway["parent_id"] == stage["id"]
-    assert pathway["summary"] == "verdict: circuit_found"
+    assert pathway["summary"] == "verdict: uses_direction"
     assert dla["parent_id"] == patching["parent_id"] == pathway["id"]
     assert dla["name"] == "direct_logit_attribution"
     assert dla["summary"] == "logit_diff=3.51"
@@ -229,7 +230,7 @@ def test_the_gate_carries_spent_so_far_and_the_next_stages_estimate(jobs, events
     from orchestrator.src import worker
 
     monkeypatch.setattr(catalog, "run_from_params",
-                        lambda *a: PathwayResult(pathway="circuit_discovery", verdict="circuit_found"))
+                        lambda *a: PathwayResult(pathway="concept_direction", verdict="uses_direction"))
     assert worker.run_job(at_lens) == 0
     job = jobs.get(at_lens)
     assert job.status == jobs.AWAITING and job.stage == "quill"
@@ -250,7 +251,7 @@ def test_a_failed_stage_records_its_error_and_traceback(jobs, events, at_lens, m
 
     rows = by_name(events.list_events(at_lens))
     assert rows["lens"]["status"] == "error"
-    assert rows["circuit_discovery"]["status"] == "error"
+    assert rows["concept_direction"]["status"] == "error"
     assert rows["RuntimeError"]["summary"] == "CUDA out of memory"
     assert "Traceback" in rows["RuntimeError"]["data"]["traceback"]
 
@@ -268,7 +269,7 @@ def test_scouts_failed_input_checks_are_recorded(jobs, events, monkeypatch):
 
     def plan(params):
         return ("# Research Plan\n\n```json\n"
-                + json.dumps({"pathway": "circuit_discovery", "params": params}) + "\n```\n")
+                + json.dumps({"pathway": "concept_direction", "params": params}) + "\n```\n")
 
     plans = [plan({**IOI, "negative_tokens": []}), plan(IOI)]
 
@@ -283,7 +284,7 @@ def test_scouts_failed_input_checks_are_recorded(jobs, events, monkeypatch):
 
     monkeypatch.setattr(catalog, "_tokenizer", lambda model: FakeTokenizer())
     monkeypatch.setattr(scout_client, "build_agent", lambda output_dir, search=True: FakeAgent(output_dir))
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
     assert worker.run_job(job.id) == 0
 
     checks = [e for e in events.list_events(job.id) if e["kind"] == "check"]

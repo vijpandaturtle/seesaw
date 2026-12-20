@@ -12,7 +12,7 @@ from seesaw.interp.result import InterpResult
 from shared.evidence import assess
 
 # Steps named after something other than the tool they ran.
-_STEP_TOOLS = {"ablation_sweep": "ablation", "steering": "steering_vector"}
+_STEP_TOOLS = {"steering": "steering_vector"}
 
 # Called as each step's result is recorded: (pathway, step, result, seconds
 # since the previous step was recorded). The job worker listens to put

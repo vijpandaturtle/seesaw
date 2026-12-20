@@ -11,7 +11,7 @@ from shared.db import events
 from shared.evidence import assess, refusal
 from shared.lens_tools import active_backend
 
-from ..tools import expand_pairings, normalize_tool_kwargs, registry
+from ..tools import normalize_tool_kwargs, registry
 
 
 def run_experiment(state: dict) -> dict:
@@ -23,19 +23,12 @@ def run_experiment(state: dict) -> dict:
     normalised and checked against the tool's real signature before dispatch.
     A spec that can't satisfy its tool fails here with a message naming the
     missing arguments, rather than as a bare TypeError from inside the call.
-    Separate prompt and image lists are expanded to every pairing first.
     """
     t0    = time.perf_counter()
     queue = list(state["experiment_queue"])
     plots_dir = Path(state["output_dir"]) / "plots" if state.get("output_dir") else PLOTS_DIR
     spec  = queue.pop(0)
     print(f"\n🔬 [run_experiment] '{spec['name']}' using {spec['tool']}")
-
-    prompts, tool_kwargs = expand_pairings(spec["prompts"], spec.get("tool_kwargs") or {})
-    if len(prompts) != len(spec["prompts"]):
-        print(f"   ↳ {len(spec['prompts'])} prompts × {len(prompts) // len(spec['prompts'])} images "
-              f"→ {len(prompts)} pairs")
-        spec = dict(spec, prompts=prompts, tool_kwargs=tool_kwargs)
 
     def failure(error: str) -> ExperimentResult:
         return ExperimentResult(
@@ -56,8 +49,6 @@ def run_experiment(state: dict) -> dict:
         )
     elif too_few:
         result = failure(too_few)
-    elif is_remote() and active_backend() != "seesaw":
-        result = failure("The lever backend runs locally only; unset SEESAW_LENS_BACKEND=modal")
     elif is_remote():
         # Modal validates the spec on its side and returns plot bytes, which
         # run_experiment_remote writes into the usual PLOTS_DIR.

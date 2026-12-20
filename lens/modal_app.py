@@ -51,7 +51,6 @@ image = (
         # TransformerLens 4.0 removed HookedTransformer, which the tools use.
         "transformer-lens==3.5.1",
         "transformers==5.12.1",
-        "sae-lens==6.44.4",  # feature_attribution / feature_clamping load SAEs
         # Pulled in by the import chain rather than by the tools themselves:
         # config/settings.py calls load_dotenv, models/schemas.py uses pydantic.
         "python-dotenv",
@@ -183,21 +182,27 @@ class LensRunner:
 
 @app.local_entrypoint()
 def main(model_name: str = "gpt2") -> None:
-    """Smoke test: run one ablation remotely and report what came back.
+    """Smoke test: run one linear probe remotely and report what came back.
 
         modal run lens/modal_app.py
     """
     spec = {
-        "name": "Ablation smoke test",
-        "tool": "ablation",
+        "name": "Linear probe smoke test",
+        "tool": "linear_probe",
         "model_name": model_name,
         "prompts": [
-            "When John and Mary went to the store, John gave a drink to",
-            "When Alice and Bob went to the park, Alice gave a ball to",
+            "I loved this film, it was wonderful",
+            "What a great day, everything went well",
+            "The meal was delicious and the staff were kind",
+            "This book is a joy to read",
         ],
         "tool_kwargs": {
-            "positive_tokens": [" Mary", " Bob"],
-            "negative_tokens": [" John", " Alice"],
+            "counterfactual_prompts": [
+                "I hated this film, it was awful",
+                "What a bad day, everything went wrong",
+                "The meal was bland and the staff were rude",
+                "This book is a chore to read",
+            ],
         },
     }
     out = LensRunner().run_experiment.remote(spec)
@@ -206,5 +211,5 @@ def main(model_name: str = "gpt2") -> None:
     print(f"error  : {result.get('error')}")
     print(f"plots  : {list(out['plots'])}")
     if result["status"] == "success":
-        print(f"baseline_ld: {result['data'].get('baseline_ld')}")
-        print(f"top_heads  : {result['data'].get('top_heads')}")
+        print(f"best_layer   : {result['data'].get('best_layer')}")
+        print(f"best_accuracy: {result['data'].get('best_accuracy')}")

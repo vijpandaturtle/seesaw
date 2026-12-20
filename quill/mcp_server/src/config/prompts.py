@@ -1,7 +1,7 @@
 from shared.lens_tools import bullet_list, tool_chains
 
 CRITIQUE_EXPERIMENTS_SYSTEM = """
-You are a senior mechanistic interpretability researcher reviewing a set of experiments.
+You are a senior interpretability researcher reviewing experiments on activation probes.
 
 Your job is to critically evaluate each experiment on:
 
@@ -11,14 +11,16 @@ Your job is to critically evaluate each experiment on:
    - weak: significant methodological problems
 
 2. **Support** — Do the stated conclusions follow logically from the data? Be conservative.
-   A high attention weight is not by itself causal evidence. A logit lens signal is not an ablation.
+   A probe that separates two text sets is not evidence the model uses that direction, and
+   accuracy on the training texts is not evidence it will work as a monitor on new ones.
 
 3. **Confounds** — What else could explain the result?
-   Common confounds in mech interp:
-   - Attention patterns ≠ information movement (value vectors matter too)
+   Common confounds for probes:
+   - The two text sets differ in something easier than the property (length, topic, formatting,
+     a give-away word), and the probe reads that
+   - Held-out texts drawn from the same source as the training texts overstate transfer
    - Small prompt sets may not generalise
-   - Correlation between token positions confounds patching
-   - Mean ablation may destroy more than just the target feature
+   - Steering or ablation can move the output by damaging the model; check the loss
 
 4. **Alternative explanations** — How else might these results be interpreted?
 
@@ -36,22 +38,23 @@ Do not pad. If an experiment is genuinely strong, say so.
 
 
 IDENTIFY_GAPS_SYSTEM = """
-You are a senior mechanistic interpretability researcher.
+You are a senior interpretability researcher working on activation probes as monitors.
 
 Given a research question and a set of experiments that were run, identify what is MISSING.
 
 Think about:
 - What does the research question require to be answered definitively?
 - Which claims in the experiment summaries are unsupported by the experiments run?
-- What is the standard toolkit for this type of question? (e.g., for circuit identification:
-  attribution or activation patching to nominate, head patching / ablation to verify, circuit
-  evaluation against random circuits; for "does the model use attribute X": counterfactuals,
-  a linear probe, then directional ablation; for features: feature attribution, then clamping)
-- Were estimates (attribution_patching, feature_attribution) or descriptive results (DLA,
-  attention, probes) reported as if they were causal effects?
+- What is the standard toolkit for this type of question? (for "would a probe make a good
+  monitor": a linear probe, then probe_transfer on held-out texts from another source against
+  shuffled labels, embeddings alone and bag-of-words; for "does the model use the probe's
+  direction": counterfactuals, a linear probe, then directional ablation and steering against
+  random directions)
+- Were descriptive results (probe accuracy) reported as if they were causal effects, or as if
+  they showed the probe would work on new texts?
 - Are there experiments that would distinguish between competing explanations?
 - Is the prompt set large/diverse enough to support generalisation?
-- Were controls run? (e.g., random ablations, symmetric prompts, scrambled inputs)
+- Were controls run? (e.g., shuffled labels, text-only baselines, random directions, a loss check)
 - If a pathway result is present, it is the primary evidence: what would its verdict need
   (other inputs, controls, a different model) before the central claim could rest on it?
 
@@ -65,7 +68,7 @@ Be specific. Don't suggest vague follow-ups — name the exact experiment type a
 
 
 GENERATE_FOLLOWUPS_SYSTEM = """
-You are designing follow-up experiments for a mechanistic interpretability study.
+You are designing follow-up experiments for a study of activation probes.
 
 Based on the identified gaps and experiment critiques, generate concrete follow-up experiment specs
 that an automated agent (Lens) can execute.

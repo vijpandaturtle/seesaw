@@ -92,7 +92,7 @@ def run_scout_stage(job: Job) -> None:
 
     from seesaw.pathways import catalog
 
-    models, other = job.models, params.get("other_model")
+    models = job.models
     if not name:
         plan_path = run_scout(job.question, thread_id=f"job-{job.id}-scout",
                               output_dir=jobs.job_dir(job.id), search=search,
@@ -107,14 +107,14 @@ def run_scout_stage(job: Job) -> None:
 
     def check(path: Path) -> list[str]:
         text = path.read_text()
-        return (catalog.extract_inputs(name, text, models, other)[1]
+        return (catalog.extract_inputs(name, text, models)[1]
                 + catalog.plan_model_errors(text, models))
 
     plan_path = run_scout(job.question, thread_id=f"job-{job.id}-scout",
                           output_dir=jobs.job_dir(job.id), search=search,
-                          brief=_behavior_brief(job) + catalog.scout_brief(name, models, other) + "\n\n"
+                          brief=_behavior_brief(job) + catalog.scout_brief(name, models) + "\n\n"
                           + catalog.models_brief(models), check=check)
-    inputs, errors = catalog.extract_inputs(name, plan_path.read_text(), models, other)
+    inputs, errors = catalog.extract_inputs(name, plan_path.read_text(), models)
     # Inputs from an earlier Scout run don't belong to this plan.
     params.pop("pathway_params", None)
     if errors:
@@ -134,18 +134,18 @@ def _scout_chooses(job: Job, params: dict, search: bool) -> None:
 
     from .clients.scout_client import MAX_REVISIONS, run_scout
 
-    models, other = job.models, params.get("other_model")
+    models = job.models
 
     def check(path: Path) -> list[str]:
         text = path.read_text()
-        return catalog.extract_choice(text, models, other)[3] + catalog.plan_model_errors(text, models)
+        return catalog.extract_choice(text, models)[3] + catalog.plan_model_errors(text, models)
 
     plan_path = run_scout(job.question, thread_id=f"job-{job.id}-scout",
                           output_dir=jobs.job_dir(job.id), search=search,
-                          brief=_behavior_brief(job) + catalog.choice_brief(models, other) + "\n\n"
+                          brief=_behavior_brief(job) + catalog.choice_brief(models) + "\n\n"
                           + catalog.models_brief(models),
                           check=check)
-    name, inputs, why, errors = catalog.extract_choice(plan_path.read_text(), models, other)
+    name, inputs, why, errors = catalog.extract_choice(plan_path.read_text(), models)
     # Whatever an earlier Scout run chose doesn't belong to this plan.
     for key in ("pathway", "pathway_params", "pathway_why"):
         params.pop(key, None)
@@ -185,7 +185,7 @@ def run_lens_stage(job: Job) -> None:
     plan_text += _MODELS_NOTE.format(models=", ".join(models), first=models[0])
 
     # A pathway job runs its pathway first, on exactly the approved inputs:
-    # once per model (model_diffing once: the first model against other_model).
+    # once per model.
     pathways: list[dict] = []
     if params.get("pathway"):
         if "pathway_params" not in params:
@@ -194,17 +194,14 @@ def run_lens_stage(job: Job) -> None:
         from seesaw.pathways import catalog
 
         name, inputs = params["pathway"], params["pathway_params"]
-        if name == "model_diffing" and params.get("other_model"):
-            inputs = {**inputs, "other_model": params["other_model"]}
         # A rerun or the gate may have changed the models; refuse inputs that
         # can't run on them here, with the reason, rather than inside the pathway.
         problems = catalog.check_models(name, inputs, models)
         if problems:
             raise RuntimeError(f"the approved {name} inputs can't run on "
                                f"{', '.join(models)}: " + "; ".join(problems))
-        runs_on = models[:1] if name == "model_diffing" else models
-        pathways = [_run_pathway_once(job, name, inputs, model, many=len(runs_on) > 1)
-                    for model in runs_on]
+        pathways = [_run_pathway_once(job, name, inputs, model, many=len(models) > 1)
+                    for model in models]
         verdicts = (f"`{pathways[0]['verdict']}`" if len(pathways) == 1 else
                     ", ".join(f"`{p['verdict']}` on {p['model']}" for p in pathways))
         plan_text += _PATHWAY_DONE.format(name=name, version=pathways[0]["version"], verdict=verdicts)

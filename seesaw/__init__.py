@@ -1,21 +1,16 @@
-"""Seesaw — accessible, pragmatic interpretability with agentic AI.
+"""Seesaw — will this activation probe hold up as a runtime monitor? Agents that build and stress-test probes.
 
 Public API (everything else in this repo is internal):
 
     import seesaw
 
     # Full pipeline (Scout → Lens → Quill, writes artifacts to */outputs/)
-    seesaw.run_pipeline("What heads mediate IOI in GPT-2 Small?", skip_hitl=True)
+    seesaw.run_pipeline("Would a probe on Qwen2.5-1.5B flag prompt-injection attempts?", skip_hitl=True)
 
     # Individual agents
     plan_path            = seesaw.run_scout("…question…")
     bundle, bundle_path  = seesaw.run_lens(plan_text)
     report, report_path  = seesaw.run_quill(bundle_path)
-
-    # Direct experiment tools (loads the model on first use; needs [experiments] extra)
-    from seesaw import experiments
-    result = experiments.ablation("gpt2", prompts=[...],
-                                  positive_tokens=[" Mary"], negative_tokens=[" John"])
 
     # Eval suite
     from seesaw import evals
@@ -23,12 +18,12 @@ Public API (everything else in this repo is internal):
     evals.run_task(evals.load_tasks()["quill_weak_bundle_1"])
 
     # The interp toolkit directly — no agent framing, just the science
-    # (this is what `experiments` above and Lens's tools both wrap)
+    # (this is what Lens's tools wrap)
     from seesaw import interp
-    from seesaw.interp.causal_interventions import ablation
+    from seesaw.interp.probing import linear_probe, transfer
 
     # Hand-coded pathways — expert chains of interp tools, the baseline Lens is judged against
-    from seesaw.pathways import circuit_discovery
+    from seesaw.pathways import probe_monitor
 
 Attributes are resolved lazily (PEP 562): `import seesaw` is fast and pulls in
 neither torch nor langgraph until the corresponding function is first touched.
@@ -40,7 +35,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "run_pipeline", "run_scout", "run_lens", "run_quill",
-    "experiments", "evals", "interp", "pathways", "__version__",
+    "evals", "interp", "pathways", "__version__",
 ]
 
 _LAZY = {
@@ -57,7 +52,7 @@ def __getattr__(name: str):
 
         module, attr = _LAZY[name]
         return getattr(importlib.import_module(module), attr)
-    if name in ("experiments", "evals", "interp", "pathways"):
+    if name in ("evals", "interp", "pathways"):
         import importlib
 
         return importlib.import_module(f"seesaw.{name}")

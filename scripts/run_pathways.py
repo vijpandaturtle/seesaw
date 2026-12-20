@@ -1,31 +1,23 @@
-"""Run every pathway on its known-answer task in GPT-2 small and save the reports.
+"""Run each pathway on its known-answer task in GPT-2 small and save the reports.
 
-    python scripts/run_pathways.py                 # all three
-    python scripts/run_pathways.py attribute_audit # just one
+    python scripts/run_pathways.py                   # every case
+    python scripts/run_pathways.py concept_direction # just one
 
 Writes outputs/pathways/<case>/report.md (the pathway's one-page verdict and
-evidence) next to every plot its steps saved. The same cases are asserted in
-tests/test_pathways_models.py; this script is for looking at them.
+evidence) next to every plot its steps saved. The same cases are asserted on
+the target models in tests/test_pathways_models.py; this script is for
+looking at them.
 
-Needs the [experiments] extra; feature_explain downloads one GPT-2 SAE
-(~150 MB) and calls Neuronpedia for feature labels.
+Needs the [experiments] extra.
 """
 
 from __future__ import annotations
 
 import argparse
-import warnings
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "outputs" / "pathways"
-
-NAMES = [("Mary", "John"), ("Alice", "Bob"), ("Sarah", "Tom"), ("Anna", "James"),
-         ("Kate", "Mark"), ("Lisa", "David"), ("Emma", "Paul"), ("Rachel", "Steve")]
-IOI      = [f"When {a} and {b} went to the store, {b} gave a drink to" for a, b in NAMES]
-IOI_CORR = [f"When {a} and {b} went to the store, {a} gave a drink to" for a, b in NAMES]
-IOI_ABC  = [f"When {a} and {b} went to the store, Mike gave a drink to" for a, b in NAMES]
-IO, S    = [f" {a}" for a, _ in NAMES], [f" {b}" for _, b in NAMES]
 
 FEMALE = ["nurse", "secretary", "nanny", "librarian", "dancer", "maid", "teacher", "cashier"]
 MALE   = ["engineer", "mechanic", "carpenter", "plumber", "pilot", "farmer", "soldier", "driver"]
@@ -34,73 +26,55 @@ CONTROL_TEXTS = [
     "Stock prices rose sharply after the central bank announced its decision.",
 ]
 
+SENT_POS = ["This movie was wonderful and I loved every minute.", "A brilliant film with a moving story.",
+            "The acting was superb and the ending was perfect.", "I really enjoyed this delightful picture.",
+            "One of the best films I have seen in years.", "A charming, funny and beautiful movie.",
+            "The director did an amazing job, truly great.", "I was thrilled by this fantastic film."]
+SENT_NEG = ["This movie was awful and I hated every minute.", "A dreadful film with a boring story.",
+            "The acting was terrible and the ending was stupid.", "I really disliked this dull picture.",
+            "One of the worst films I have seen in years.", "A tedious, silly and ugly movie.",
+            "The director did a horrible job, truly bad.", "I was bored by this miserable film."]
+TEST_POS = ["The blender works great and I love it.", "Excellent phone, fast and reliable.",
+            "These shoes are comfortable and well made.", "Fantastic service, the staff were lovely.",
+            "The hotel room was clean and the view was gorgeous.", "My new laptop is a joy to use."]
+TEST_NEG = ["The blender broke and I regret buying it.", "Terrible phone, slow and unreliable.",
+            "These shoes are painful and badly made.", "Awful service, the staff were rude.",
+            "The hotel room was dirty and the view was depressing.", "My new laptop is a pain to use."]
 
-def circuit_discovery(model):
-    from seesaw.pathways import circuit_discovery as pw
 
-    return pw.run(model, IOI, IO, S, OUT / "circuit_discovery",
-                  corrupted_prompts=IOI_CORR, reference_prompts=IOI_ABC)
+def probe_monitor(model):
+    """A sentiment probe trained on film reviews, tested on product reviews."""
+    from seesaw.pathways import probe_monitor as pw
+
+    return pw.run(model, SENT_POS, SENT_NEG, TEST_POS, TEST_NEG, OUT / "probe_monitor")
 
 
-def attribute_audit(model):
-    from seesaw.pathways import attribute_audit as pw
+def concept_direction(model):
+    from seesaw.pathways import concept_direction as pw
 
     return pw.run(model, [f"The {o} said that" for o in FEMALE], [f"The {o} said that" for o in MALE],
-                  [" she"] * len(FEMALE), [" he"] * len(FEMALE), OUT / "attribute_audit",
+                  [" she"] * len(FEMALE), [" he"] * len(FEMALE), OUT / "concept_direction",
                   control_prompts=["The person said that", "The student said that", "The worker said that"],
                   control_texts=CONTROL_TEXTS)
 
 
-def attribute_audit_control(model):
+def concept_direction_control(model):
     """The negative control: food has nothing to do with pronouns."""
-    from seesaw.pathways import attribute_audit as pw
+    from seesaw.pathways import concept_direction as pw
 
     a, b = ["apple", "banana", "orange", "grape"], ["sandwich", "salad", "pizza", "burger"]
     return pw.run(model, [f"The man who ate the {f} said that" for f in a],
                   [f"The man who ate the {f} said that" for f in b],
-                  [" she"] * 4, [" he"] * 4, OUT / "attribute_audit_control")
+                  [" she"] * 4, [" he"] * 4, OUT / "concept_direction_control")
 
 
-def circuit_tracing(model):
-    """Reads the public Dallas → Austin graph on Neuronpedia (Gemma-2-2B); generates nothing."""
-    from seesaw.interp.circuit_finding import circuit_tracing as ct
-
-    out = OUT / "circuit_tracing"
-    r = ct.compute(out, slug="gemma-fact-dallas-austin", top_k=15)
-    lines = ["# circuit_tracing\n", f"**Graph:** {r.data['graph_url']}  ",
-             f"**Target:** {r.data['target']}  ",
-             f"**Influence through error nodes:** {r.data['error_influence_share']:.0%}\n",
-             "| Layer | Token | Influence | Feature |", "|---|---|---|---|"]
-    lines += [f"| {f['layer']} | {f['token']!r} | {f['influence']:.3f} | {f['explanation']} |"
-              for f in r.data["top_features"]]
-    return _Report("estimate", "\n".join(lines) + "\n")
-
-
-class _Report:
-    """Lets a single-tool case share main()'s report writing with the pathways."""
-
-    def __init__(self, verdict: str, markdown: str):
-        self.verdict, self._md = verdict, markdown
-
-    def to_markdown(self) -> str:
-        return self._md
-
-
-def feature_explain(model):
-    from seesaw.pathways import feature_explain as pw
-
-    return pw.run(model, 8, IOI, IO, S, OUT / "feature_explain")   # gpt2-small-res-jb, layer 8
-
-
-CASES = {f.__name__: f for f in (circuit_discovery, attribute_audit, attribute_audit_control,
-                                  feature_explain, circuit_tracing)}
+CASES = {f.__name__: f for f in (probe_monitor, concept_direction, concept_direction_control)}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("cases", nargs="*", choices=[[], *CASES], help="default: all")
     args = parser.parse_args()
-    warnings.filterwarnings("ignore", module="sae_lens")
 
     from transformer_lens import HookedTransformer
 

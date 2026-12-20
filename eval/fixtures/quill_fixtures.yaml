@@ -43,8 +43,8 @@ fixtures:
     inputs:
       report:
         followups:
-          - {name: "ablate L9H6", tool: ablation, what_to_measure: "logit-diff drop", hypothesis: "L9H6 is causal", priority: high}
-          - {name: "patch subject", tool: activation_patching, what_to_measure: "recovery", hypothesis: "signal at subject", priority: medium}
+          - {name: "remove the probe direction", tool: directional_ablation, what_to_measure: "share of the held-out gap closed vs random directions", hypothesis: "the model uses the direction", priority: high}
+          - {name: "test on product reviews", tool: probe_transfer, what_to_measure: "held-out accuracy vs bag-of-words", hypothesis: "the probe transfers", priority: medium}
 
   - id: followup_executable_fail
     grader: quill.followup_executable

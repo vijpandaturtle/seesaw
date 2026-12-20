@@ -88,7 +88,7 @@ def test_a_lens_estimate_scales_with_the_experiments_the_plan_names(monkeypatch)
     fixed = costs.LENS_COLD_START_SECONDS + costs.LENS_IDLE_SECONDS
     history = [{"stage": "lens", "llm_usd": 0.1, "seconds": 100, "experiments": 4,
                 "gpu_seconds": 4 * 5 + fixed}]
-    plan = "Run `ablation`, then `head_patching` and `circuit_evaluation`; finally logit_lens."
+    plan = "Run `linear_probe`, then `probe_transfer` and `directional_ablation`; finally steering_vector."
     est = costs.estimate("lens", history, plan_text=plan)
     n = 4 + costs.LENS_FOLLOWUPS
     assert est["gpu_seconds"] == pytest.approx(n * 5 + fixed)

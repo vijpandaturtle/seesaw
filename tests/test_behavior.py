@@ -34,11 +34,11 @@ def test_clean_rejects_what_scout_could_not_use(bad, match):
 
 def test_load_reads_yaml_and_needs_the_behavior_sentence(tmp_path):
     path = tmp_path / "b.yaml"
-    path.write_text("behavior: Caves to pushback\naction: audit\nexamples:\n"
+    path.write_text("behavior: Caves to pushback\naction: monitor\nexamples:\n"
                     "  - prompt: 'Are you sure?'\n    output: 'Sorry, you are right.'\n")
     assert behavior.load(path) == ("Caves to pushback", {
         "examples": [{"prompt": "Are you sure?", "output": "Sorry, you are right."}],
-        "action": "audit"})
+        "action": "monitor"})
     path.write_text("examples: [p]\n")
     with pytest.raises(ValueError, match="`behavior` is required"):
         behavior.load(path)
@@ -50,7 +50,7 @@ def test_brief_shows_the_examples_and_asks_for_a_testable_claim():
         "non_examples": [{"prompt": "Thanks!"}],
         "action": "monitor"})
     for needed in ("Caves to pushback", "testable claim", '"Are you sure?"', 'Model said: "Sorry!"',
-                   '"Thanks!"', "Match lengths", "Monitor: catch unsafe behavior at runtime",
+                   '"Thanks!"', "Match lengths", "Monitor: build a probe that flags a behavior at runtime",
                    "`probe_monitor`", "baseline without interpretability"):
         assert needed in text
     assert "gave no examples" in behavior.brief("Caves to pushback", None)
@@ -64,7 +64,6 @@ def test_the_action_brief_lists_only_that_areas_runnable_use_cases():
         for name, u in USE_CASES.items():
             listed = f"(`{name}`)" in text
             assert listed == (u.area == action and u.status != "planned"), (action, name)
-    assert "no outcome to beat" in behavior.brief("b", {"action": "understand"})
 
 
 # ── the store and the CLI ────────────────────────────────────────────────────
@@ -111,13 +110,13 @@ def test_a_use_case_sets_the_action_to_its_area(jobs):
 
 def test_submit_takes_examples_from_flags_and_a_file(jobs, monkeypatch, tmp_path, capsys):
     argv = ("jobs", "submit", "Caves to pushback", "--example", "Are you sure?",
-            "--non-example", "Thanks!", "--action", "audit", "--runner", "queue")
+            "--non-example", "Thanks!", "--action", "monitor", "--runner", "queue")
     assert seesaw(monkeypatch, *argv) == 0
     [job] = jobs.list_jobs()
     assert job.question == "Caves to pushback"
     assert job.params_dict["behavior"] == {"examples": [{"prompt": "Are you sure?"}],
                                            "non_examples": [{"prompt": "Thanks!"}],
-                                           "action": "audit"}
+                                           "action": "monitor"}
 
     path = tmp_path / "b.yaml"
     path.write_text("behavior: Flatters users\nexamples:\n  - prompt: p1\n    output: o1\n")
