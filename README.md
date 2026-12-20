@@ -16,7 +16,7 @@
 <br>
 
 <p align="center">
-  <img src="assets/seesaw-v0.jpg" alt="Seesaw v0 Architecture" width="720">
+  <img src="assets/seesaw-pipeline.png" alt="Seesaw pipeline: your behavior goes to Scout, then after your approval to Lens, which trains a probe, tests it on new texts against text-only classifiers and removes its direction against random directions, then after a second approval to Quill, ending in one of four verdicts" width="720">
 </p>
 
 <br>
