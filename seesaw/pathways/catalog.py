@@ -37,21 +37,16 @@ class Pathway(NamedTuple):
     optional: tuple[str, ...] = ()
     # Optional inputs that must line up one-to-one with `prompts` when given.
     aligned_optional: tuple[str, ...] = ()
-    # Required inputs that are one string rather than a list (a model name).
-    text_inputs: tuple[str, ...] = ()
     # Bump when a change to the pathway's steps or thresholds would change its
     # verdict on the same inputs: results are only comparable within a version.
     version: str = "1"
 
 
 PATHWAYS: dict[str, Pathway] = {
-    "circuit_discovery": Pathway(
-        "what mechanism does the model use for this task? nominate heads, verify heads and MLPs by "
-        "patching, check the circuit is faithful",
-        required=("prompts", "positive_tokens", "negative_tokens"),
-        optional=("corrupted_prompts", "reference_prompts"),
-        aligned_optional=("corrupted_prompts", "reference_prompts"),
-        version="2",
+    "probe_monitor": Pathway(
+        "would a probe on the activations make a good detector for X? train on some texts, test on "
+        "held-out ones, compare with text-only baselines",
+        required=("prompts", "contrast_prompts", "test_prompts", "test_contrast_prompts"),
     ),
     "concept_direction": Pathway(
         "is a concept a direction the model uses, and can it be steered safely? fit the direction "
@@ -59,51 +54,12 @@ PATHWAYS: dict[str, Pathway] = {
         required=("prompts", "counterfactual_prompts", "positive_tokens", "negative_tokens"),
         optional=("control_prompts", "control_texts"),
     ),
-    "attribute_audit": Pathway(
-        "the concept_direction pathway under its older name, kept so earlier jobs can be rerun",
-        required=("prompts", "counterfactual_prompts", "positive_tokens", "negative_tokens"),
-        optional=("control_prompts", "control_texts"),
-        version="2",
-    ),
-    "probe_monitor": Pathway(
-        "would a probe on the activations make a good detector for X? train on some texts, test on "
-        "held-out ones, compare with text-only baselines",
-        required=("prompts", "contrast_prompts", "test_prompts", "test_contrast_prompts"),
-    ),
-    "spurious_audit": Pathway(
-        "does the answer depend on an attribute it shouldn't, and can erasing the attribute (LEACE) "
-        "remove that without breaking the task?",
-        required=("prompts", "counterfactual_prompts", "positive_tokens", "negative_tokens"),
-        optional=("control_texts",),
-    ),
-    "factual_recall": Pathway(
-        "where does the model retrieve these facts? causal tracing over layers and positions",
-        required=("prompts", "subjects", "positive_tokens"),
-    ),
-    "editing_comparison": Pathway(
-        "is the layer where a fact is traced the best layer to edit it? ROME at every layer vs tracing",
-        required=("prompts", "subjects", "positive_tokens", "target_tokens", "paraphrase_prompts",
-                  "neighborhood_prompts", "neighborhood_tokens"),
-    ),
-    "model_diffing": Pathway(
-        "what did a fine-tune (or quantisation, or edit) change, and in which weights? compares the "
-        "job's model with other_model",
-        required=("prompts",),
-        text_inputs=("other_model",),
-    ),
-    "feature_explain": Pathway(
-        "which SAE features drive this output, and what are they? sweeps published residual SAEs at "
-        "several depths (gemma-2-2b, or Qwen2.5-7B-Instruct; no published SAEs for other models)",
-        required=("prompts", "positive_tokens", "negative_tokens"),
-        version="2",
-    ),
 }
 
 # Inputs that have to line up with `prompts`, entry for entry.
-_ALIGNED = ("positive_tokens", "negative_tokens", "counterfactual_prompts", "subjects",
-            "target_tokens", "paraphrase_prompts", "neighborhood_prompts", "neighborhood_tokens")
+_ALIGNED = ("positive_tokens", "negative_tokens", "counterfactual_prompts")
 
-# Inputs that are two groups the pathway compares (a direction, an erasure or a
+# Inputs that are two groups the pathway compares (a direction or a
 # probe is fitted to tell them apart). A sentence in both groups carries both
 # labels: mirrored pairs (the second half of prompts repeating the first half of
 # counterfactual_prompts, answers flipped) make the groups identical, so a probe
@@ -112,18 +68,14 @@ _GROUPS = (("prompts", "counterfactual_prompts"), ("prompts", "contrast_prompts"
            ("test_prompts", "test_contrast_prompts"))
 
 # Inputs that are answer tokens, scored as one vocab id each.
-_TOKENS = ("positive_tokens", "negative_tokens", "target_tokens", "neighborhood_tokens")
+_TOKENS = ("positive_tokens", "negative_tokens")
 
 # What each input means, for Scout choosing them. Pathways share names, so one
-# table covers all three.
+# table covers both.
 INPUTS: dict[str, str] = {
     "prompts": "prompts the behaviour shows up on; each ends right before the answer token",
     "positive_tokens": "the correct (or attribute-consistent) next token, one per prompt",
     "negative_tokens": "the distractor (or attribute-opposite) next token, one per prompt",
-    "corrupted_prompts": "the same prompt with the key information changed (e.g. IOI with the "
-                         "repeated name swapped), one per prompt, same token length",
-    "reference_prompts": "prompts from a neutral distribution (e.g. IOI's ABC prompts) used as "
-                         "ablation means, one per prompt; defaults to the prompts",
     "counterfactual_prompts": "the same prompt with the attribute swapped (e.g. 'nurse' -> "
                               "'engineer'), one per prompt. Keep the direction fixed: every "
                               "prompt has one value of the attribute, every counterfactual the "
@@ -135,53 +87,11 @@ INPUTS: dict[str, str] = {
     "test_prompts": "held-out texts with the property, ideally from a different source or topic "
                     "than `prompts`; any number",
     "test_contrast_prompts": "held-out texts without it, from the same source as `test_prompts`; any number",
-    "subjects": "the subject of each factual prompt, written exactly as it appears in the prompt "
-                "(e.g. 'The Eiffel Tower'), one per prompt",
-    "target_tokens": "the new answer an edit should write in for each fact (e.g. ' Rome'), one per prompt",
-    "paraphrase_prompts": "a rewording of each prompt with the same subject and answer, one per prompt",
-    "neighborhood_prompts": "for each fact, a prompt about a different subject with the same relation "
-                            "(e.g. 'The Colosseum is located in the city of'), one per prompt",
-    "neighborhood_tokens": "that neighbourhood prompt's true answer, one per prompt",
-    "other_model": "the changed model to compare with the job's model: a TransformerLens model "
-                   "name with the same tokenizer (one string, not a list)",
 }
-
-class FeatureSAEs(NamedTuple):
-    """The published residual SAEs feature_explain reads for one model."""
-    release: str                 # SAELens release (the feature tools pick it by model and layer)
-    layers: tuple[int, ...]      # layers it has an SAE for
-
-
-# feature_explain needs published SAEs, and only these models have them (with
-# Neuronpedia labels). Llama-3.2 and the other Qwen2.5 sizes have none, so the
-# pathway refuses them rather than run on SAEs nobody has checked.
-FEATURE_SAES: dict[str, FeatureSAEs] = {
-    "gemma-2-2b": FeatureSAEs("gemma-scope-2b-pt-res-canonical", tuple(range(26))),
-    "Qwen2.5-7B-Instruct": FeatureSAEs("qwen2.5-7b-instruct-andyrdt", (3, 7, 11, 15, 19, 23, 27)),
-}
-# The depths feature_explain sweeps, as fractions of the model's layers: past
-# token-level features, before the final layers that mostly map to vocabulary.
-SAE_DEPTHS = (0.3, 0.45, 0.6, 0.75)
-
 
 def _short(model: str) -> str:
     """'google/gemma-2-2b' → 'gemma-2-2b': the name TransformerLens records."""
     return model.split("/", 1)[-1]
-
-
-def feature_models() -> list[str]:
-    return list(FEATURE_SAES)
-
-
-def has_saes(model: str) -> bool:
-    return _short(model) in FEATURE_SAES
-
-
-def sae_layers(model: str) -> list[int]:
-    """The layers feature_explain sweeps on `model`: each depth's nearest layer with an SAE."""
-    saes = FEATURE_SAES[_short(model)]
-    n = max(saes.layers) + 1
-    return sorted({min(saes.layers, key=lambda l: abs(l - d * n)) for d in SAE_DEPTHS})
 
 
 def as_models(models: str | list[str] | None) -> list[str]:
@@ -209,11 +119,6 @@ def _on(models: list[str]) -> str:
     return models[0] if len(models) == 1 else ", ".join(models[:-1]) + " and " + models[-1]
 
 
-def _no_saes(model: str) -> str:
-    return (f"feature_explain needs published SAEs, which only {feature_models()} have; "
-            f"not {model!r}")
-
-
 def names() -> list[str]:
     return list(PATHWAYS)
 
@@ -227,7 +132,7 @@ def validate(name: str, params: dict, model: str = DEFAULT_MODEL) -> list[str]:
         return ["params must be an object"]
 
     errors: list[str] = []
-    allowed = set(pathway.required) | set(pathway.optional) | set(pathway.text_inputs)
+    allowed = set(pathway.required) | set(pathway.optional)
     for key in sorted(set(params) - allowed):
         errors.append(f"{name} does not take {key!r}")
 
@@ -238,10 +143,6 @@ def validate(name: str, params: dict, model: str = DEFAULT_MODEL) -> list[str]:
     for key in pathway.optional:
         if key in params and params[key] is not None and not _is_str_list(params[key]):
             errors.append(f"{key} must be a list of strings")
-    for key in pathway.text_inputs:
-        if not isinstance(params.get(key), str) or not params[key].strip():
-            errors.append(f"{key} must be a non-empty string")
-
     prompts = params.get("prompts")
     if _is_str_list(prompts) and prompts:
         for key in (*_ALIGNED, *pathway.aligned_optional):
@@ -257,9 +158,6 @@ def validate(name: str, params: dict, model: str = DEFAULT_MODEL) -> list[str]:
                     f"{len(shared)} text(s) are in both {a} and {b} (e.g. {shared[0]!r}); the two "
                     f"groups must not overlap. Don't mirror pairs: every entry of {a} should have the "
                     f"attribute and every entry of {b} the other one, with the answer tokens to match")
-
-    if name == "feature_explain" and not has_saes(model):
-        errors.append(_no_saes(model))
     return errors
 
 
@@ -285,8 +183,8 @@ def _input_rules(models: list[str]) -> list[str]:
              f"every chosen model's tokenizer ({_on(models)}): the inputs run on each")
     return [
         "Rules for the inputs:",
-        "- Every value is a list of strings, except a pathway's single-string inputs (marked",
-        "  below). \"One per prompt\" means exactly as many entries as `prompts`, in the same order.",
+        "- Every value is a list of strings. \"One per prompt\" means exactly as many entries as",
+        "  `prompts`, in the same order.",
         "- Answer tokens need a leading space (\" Mary\", not \"Mary\") and must each be a",
         f"  single token in {model}; prefer short, common words.",
         "- Each prompt should end right before the answer, so the answer is the next token.",
@@ -296,14 +194,7 @@ def _input_rules(models: list[str]) -> list[str]:
     ]
 
 
-def _fixed_other_model(other_model: str | None) -> list[str]:
-    if not other_model:
-        return []
-    return [f"- model_diffing compares with `{other_model}`, which the user chose: leave `other_model` "
-            "out of its params (it is filled in), or write exactly that."]
-
-
-def choice_brief(models: str | list[str] = DEFAULT_MODEL, other_model: str | None = None) -> str:
+def choice_brief(models: str | list[str] = DEFAULT_MODEL) -> str:
     """Tell Scout it may choose one of the pathways for this job, or none.
 
     Scout writes its choice as one fenced json block: {"pathway": name or
@@ -318,25 +209,19 @@ def choice_brief(models: str | list[str] = DEFAULT_MODEL, other_model: str | Non
         "exactly on the inputs you give, and is the job's primary evidence. You choose its inputs",
         "and say why it fits. If none answers the question, choose none and plan the experiments",
         "yourself; don't bend the question to fit a pathway."
-        + (" It runs once on each model (model_diffing runs once, comparing the first with the"
-           " other model)." if len(models) > 1 else ""),
+        + (" It runs once on each model." if len(models) > 1 else ""),
         "",
     ]
     for name, pathway in PATHWAYS.items():
-        if name == "attribute_audit":
-            continue                  # an older name for concept_direction
-        if name == "feature_explain" and not all(has_saes(m) for m in models):
-            continue
         needs = ", ".join(f"`{k}`" for k in pathway.required)
-        needs += "".join(f", `{k}` (one string)" for k in pathway.text_inputs)
         end = "" if pathway.summary.endswith("?") else "."
         lines.append(f"- `{name}`: {pathway.summary}{end} Needs {needs}"
                      + (f"; optional {', '.join(f'`{k}`' for k in pathway.optional)}" if pathway.optional else "")
                      + ".")
     used = dict.fromkeys(k for pw in PATHWAYS.values()
-                         for k in (*pw.required, *pw.text_inputs, *pw.optional))
+                         for k in (*pw.required, *pw.optional))
     lines += ["", "What the inputs mean:", *(_describe(k, "input") for k in used), "",
-              *_input_rules(models), *_fixed_other_model(other_model), "",
+              *_input_rules(models), "",
               "Put your choice in the plan you save, as exactly one fenced ```json block:",
               "",
               "```json",
@@ -351,7 +236,7 @@ def choice_brief(models: str | list[str] = DEFAULT_MODEL, other_model: str | Non
     return "\n".join(lines)
 
 
-def scout_brief(name: str, models: str | list[str] = DEFAULT_MODEL, other_model: str | None = None) -> str:
+def scout_brief(name: str, models: str | list[str] = DEFAULT_MODEL) -> str:
     """Tell Scout which pathway will run and what it has to choose.
 
     The pathway is fixed: Scout's job is only to pick its inputs, written as
@@ -360,10 +245,7 @@ def scout_brief(name: str, models: str | list[str] = DEFAULT_MODEL, other_model:
     pathway = PATHWAYS[name]
     describe = _describe
     models = as_models(models)
-    each = ("" if len(models) == 1 or name == "model_diffing" else
-            " It runs once on each of them, on the same inputs.")
-    if name == "model_diffing" and other_model:
-        each = f" It compares {models[0]} with {other_model}, the model the user chose."
+    each = "" if len(models) == 1 else " It runs once on each of them, on the same inputs."
 
     lines = [
         f"## Required pathway: `{name}` (version {pathway.version})",
@@ -374,25 +256,17 @@ def scout_brief(name: str, models: str | list[str] = DEFAULT_MODEL, other_model:
         "extra experiments in the plan; they will be run after the pathway and labelled extras.",
         "",
         "Inputs:",
-        *(describe(k, "required") for k in (*pathway.required, *pathway.text_inputs)
-          if not (k == "other_model" and other_model)),
+        *(describe(k, "required") for k in pathway.required),
         *(describe(k, "optional") for k in pathway.optional),
         "",
         *_input_rules(models),
-        *_fixed_other_model(other_model),
     ]
-    if pathway.text_inputs:
-        lines.append("- " + ", ".join(f"`{k}`" for k in pathway.text_inputs) + " is a single string, not a list.")
-    if name == "feature_explain":
-        lines.append(f"- This pathway only runs on {feature_models()} (the models with published SAEs).")
     lines += [
         "",
         "Put the inputs in the plan you save, as exactly one fenced ```json block of the form:",
         "",
         "```json",
-        json.dumps({"pathway": name, "params": {**{k: ["..."] for k in pathway.required},
-                                                 **{k: "..." for k in pathway.text_inputs
-                                                    if not (k == "other_model" and other_model)}}}),
+        json.dumps({"pathway": name, "params": {k: ["..."] for k in pathway.required}}),
         "```",
         "",
         "The block is checked before the job continues; if it is invalid you will be told why",
@@ -417,45 +291,14 @@ def _pathway_blocks(plan_text: str) -> tuple[list[dict], list[str]]:
     return blocks, []
 
 
-def _with_other_model(name: str, params: dict, other_model: str | None) -> tuple[dict, list[str]]:
-    """model_diffing's inputs with the user's other_model filled in; Scout can't change it."""
-    if name != "model_diffing" or not other_model:
-        return params, []
-    named = params.get("other_model")
-    if named not in (None, "", other_model):
-        return params, [f"other_model is {other_model!r}, which the user chose; don't change it "
-                        f"(the block says {named!r})"]
-    return {**params, "other_model": other_model}, []
-
-
 def check_models(name: str, params: dict, models: str | list[str]) -> list[str]:
-    """check_inputs on every model the pathway runs on, each problem naming its model.
-
-    model_diffing runs once, on the first model (compared with other_model,
-    which must share its tokenizer).
-    """
+    """check_inputs on every model the pathway runs on, each problem naming its model."""
     models = as_models(models)
-    runs_on = models[:1] if name == "model_diffing" else models
     errors = []
-    for model in runs_on:
+    for model in models:
         problems = check_inputs(name, params, model)
-        errors += [p if len(runs_on) == 1 else f"{model}: {p}" for p in problems]
-    if name == "model_diffing" and isinstance(params.get("other_model"), str):
-        errors += tokenizer_mismatch(runs_on[0], params["other_model"])
+        errors += [p if len(models) == 1 else f"{model}: {p}" for p in problems]
     return list(dict.fromkeys(errors))
-
-
-def tokenizer_mismatch(model: str, other_model: str) -> list[str]:
-    """[] when the two models share a tokenizer (or it can't be checked offline), else why not."""
-    a, b = _tokenizer(model), _tokenizer(other_model)
-    if a is None or b is None:
-        return []
-    probe = "The Eiffel Tower is in Paris. When Mary and John went to the store, John gave"
-    if (getattr(a, "vocab_size", None) != getattr(b, "vocab_size", None)
-            or a.encode(probe, add_special_tokens=False) != b.encode(probe, add_special_tokens=False)):
-        return [f"model_diffing compares models with the same tokenizer; {other_model} doesn't share "
-                f"{model}'s"]
-    return []
 
 
 _MODEL_LINE = re.compile(r"^\s*[-*]\s*\*\*Model\*\*\s*:\s*(.+?)\s*$", re.MULTILINE)
@@ -478,8 +321,7 @@ def plan_model_errors(plan_text: str, models: str | list[str]) -> list[str]:
             "use only those"]
 
 
-def extract_choice(plan_text: str, models: str | list[str] = DEFAULT_MODEL,
-                   other_model: str | None = None) -> tuple[str | None, dict | None, str, list[str]]:
+def extract_choice(plan_text: str, models: str | list[str] = DEFAULT_MODEL) -> tuple[str | None, dict | None, str, list[str]]:
     """Read the pathway Scout chose (or declined) under AUTO, with its inputs, and check them.
 
     Returns:
@@ -499,16 +341,14 @@ def extract_choice(plan_text: str, models: str | list[str] = DEFAULT_MODEL,
         return None, None, "", ['the block needs a "why": one sentence on why this pathway (or none) fits']
     if name is None:
         return None, None, why, []
-    if name not in PATHWAYS or name == "attribute_audit":
-        choices = [n for n in names() if n != "attribute_audit"]
-        return None, None, "", [f"unknown pathway {name!r}; choose one of {choices}, or null"]
-    params, errors = _with_other_model(name, block.get("params") or {}, other_model)
-    errors = errors or check_models(name, params, models)
+    if name not in PATHWAYS:
+        return None, None, "", [f"unknown pathway {name!r}; choose one of {names()}, or null"]
+    params = block.get("params") or {}
+    errors = check_models(name, params, models)
     return (None, None, "", errors) if errors else (name, params, why, [])
 
 
-def extract_inputs(name: str, plan_text: str, models: str | list[str] = DEFAULT_MODEL,
-                   other_model: str | None = None) -> tuple[dict | None, list[str]]:
+def extract_inputs(name: str, plan_text: str, models: str | list[str] = DEFAULT_MODEL) -> tuple[dict | None, list[str]]:
     """Read the pathway inputs Scout wrote into its plan, and check them.
 
     Returns:
@@ -530,8 +370,8 @@ def extract_inputs(name: str, plan_text: str, models: str | list[str] = DEFAULT_
     block = blocks[0]
     if block.get("pathway") != name:
         return None, [f"the block names pathway {block.get('pathway')!r}, but this job runs {name!r}"]
-    params, errors = _with_other_model(name, block["params"], other_model)
-    errors = errors or check_models(name, params, models)
+    params = block["params"]
+    errors = check_models(name, params, models)
     return (None, errors) if errors else (params, [])
 
 
@@ -604,8 +444,6 @@ def run_from_params(name: str, model_name: str, params: dict, output_dir: Path):
 
     module = importlib.import_module(f"seesaw.pathways.{name}")
     kwargs = {k: v for k, v in params.items() if v}
-    if name == "feature_explain":
-        return module.run(model_name, sae_layers(model_name), output_dir=output_dir, **kwargs)
     return module.run(model_name, output_dir=output_dir, **kwargs)
 
 

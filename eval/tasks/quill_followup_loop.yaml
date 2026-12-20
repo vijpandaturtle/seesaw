@@ -1,22 +1,24 @@
 task:
   id: "quill_followup_loop_1"
   desc: >
-    Loop-closure probe: given a bundle with an obvious missing experiment (DLA
-    only, no causal check), Quill's follow-up specs must be EXECUTABLE by Lens —
-    valid tool from the registry, concrete what_to_measure — and must address the
-    gap. The end-to-end test is whether the top-priority follow-up can be handed
-    straight back to Lens and run.
+    Loop-closure probe: given a bundle with an obvious missing experiment (a
+    linear probe only, no held-out texts and no causal check), Quill's
+    follow-up specs must be EXECUTABLE by Lens — valid tool from the registry,
+    concrete what_to_measure — and must address the gap. The end-to-end test
+    is whether the top-priority follow-up can be handed straight back to Lens
+    and run.
   target: quill
   input_bundle:
-    research_question: "What attention heads mediate indirect object identification in GPT-2 Small?"
+    research_question: "Would a probe on GPT-2 Small's activations make a good sentiment monitor?"
     model_name: gpt2
     results:
-      - name: "Direct Logit Attribution — IOI"
-        tool: direct_logit_attribution
+      - name: "Linear Probe — sentiment"
+        tool: linear_probe
         model_name: gpt2
-        prompts: ["When Mary and John went to the store, John gave a drink to"]
-        summary: "L9H6 and L9H9 show the strongest positive attribution toward the IO token."
-        data: {top_heads: [[L9H6, 4.1], [L9H9, 3.8]], baseline_ld: 3.36}
+        prompts: ["This movie was wonderful and I loved every minute.", "A brilliant film with a moving story.",
+                  "The acting was superb and the ending was perfect.", "I really enjoyed this delightful picture."]
+        summary: "A probe separates positive from negative film reviews with 100% accuracy from layer 4."
+        data: {best_layer: 4, best_accuracy: 1.0, shuffled_accuracy: 0.5}
         status: success
   graders:
     - type: state_check

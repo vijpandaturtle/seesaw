@@ -33,12 +33,13 @@ from seesaw.pathways.result import PathwayResult
 
 IOI = {
     "prompts": ["When Mary and John went to the store, John gave a drink to"],
+    "counterfactual_prompts": ["When Mary and John went to the store, Mary gave a drink to"],
     "positive_tokens": [" Mary"],
     "negative_tokens": [" John"],
 }
 
 
-def plan(params: dict | None = IOI, pathway: str = "circuit_discovery") -> str:
+def plan(params: dict | None = IOI, pathway: str = "concept_direction") -> str:
     """A Scout plan, with a pathway ```json block when params is given."""
     text = "# Research Plan: IOI\n\n## Experiments\n1. logit lens on the IOI prompts\n"
     if params is not None:
@@ -107,7 +108,7 @@ def pathway_runs(monkeypatch):
     def fake_run(name, model_name, params, output_dir):
         runs.append(params)
         (plot := output_dir / "dla.png").write_bytes(b"png")
-        result = PathwayResult(pathway=name, verdict="circuit_found",
+        result = PathwayResult(pathway=name, verdict="uses_direction",
                                evidence=["L9H9 carries 40% of the logit diff."],
                                findings={"baseline_logit_diff": 3.5})
         result.steps["dla"] = type("R", (), {"plot_paths": [plot]})()
@@ -152,19 +153,17 @@ def run_stage(jobs, job_id):
 
 # ── store ────────────────────────────────────────────────────────────────────
 def test_a_research_job_may_name_a_pathway_ask_for_one_or_turn_on_search(jobs):
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
     assert (job.kind, job.stage, job.params_dict) == ("research", "scout",
-                                                      {"pathway": "circuit_discovery", "models": [DEFAULT_MODEL]})
+                                                      {"pathway": "concept_direction", "models": [DEFAULT_MODEL]})
     with pytest.raises(ValueError, match="unknown pathway"):
         jobs.create("IOI", params={"pathway": "nope"})
     with pytest.raises(ValueError, match="params are only"):
-        jobs.create("IOI", params={"pathway": "circuit_discovery", **IOI})
+        jobs.create("IOI", params={"pathway": "concept_direction", **IOI})
     assert jobs.create("IOI", params={"pathway": "auto", "search": True}).params_dict == {
         "pathway": "auto", "search": True, "models": [DEFAULT_MODEL]}
     with pytest.raises(ValueError, match="search must be"):
         jobs.create("IOI", params={"search": "yes"})
-    with pytest.raises(ValueError, match="needs published SAEs"):
-        jobs.create("IOI", model="meta-llama/Llama-3.2-1B", params={"pathway": "feature_explain"})
 
 
 # ── Scout ────────────────────────────────────────────────────────────────────
@@ -185,35 +184,35 @@ def test_scout_is_briefed_on_the_behavior_and_its_examples(jobs, scout):
     agents = scout(plan(params=None))
     job = jobs.create("Caves to pushback", params={"behavior": {
         "examples": [{"prompt": "Are you sure?", "output": "Sorry, you're right."}],
-        "action": "audit"}})
+        "action": "monitor"}})
 
     code, _ = run_stage(jobs, job.id)
     assert code == 0
     [message] = agents[0].messages
     assert message.startswith("Caves to pushback")
-    for needed in ("## The behavior to investigate", '"Are you sure?"', "Audit: find a hidden problem", "## Models"):
+    for needed in ("## The behavior to investigate", '"Are you sure?"', "Monitor: build a probe", "## Models"):
         assert needed in message
 
 
 def test_scout_chooses_the_pathways_inputs_and_they_are_saved(jobs, scout):
     agents = scout(plan(IOI))
-    job = jobs.create("What heads mediate IOI?", params={"pathway": "circuit_discovery"})
+    job = jobs.create("What heads mediate IOI?", params={"pathway": "concept_direction"})
 
     code, after = run_stage(jobs, job.id)
     assert code == 0
     assert (after.stage, after.status) == ("lens", jobs.AWAITING)
-    assert after.params_dict == {"pathway": "circuit_discovery", "pathway_params": IOI, "models": [DEFAULT_MODEL]}
+    assert after.params_dict == {"pathway": "concept_direction", "pathway_params": IOI, "models": [DEFAULT_MODEL]}
 
     [message] = agents[0].messages
     assert message.startswith("What heads mediate IOI?")
-    for needed in ("circuit_discovery", "corrupted_prompts", "leading space", "```json"):
+    for needed in ("concept_direction", "counterfactual_prompts", "leading space", "```json"):
         assert needed in message
 
 
 def test_invalid_inputs_go_back_to_scout_until_it_fixes_them(jobs, scout):
     multi_token = {**IOI, "positive_tokens": [" Bartholomew"]}
     agents = scout(plan(multi_token), plan(IOI))
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
 
     code, after = run_stage(jobs, job.id)
     assert code == 0
@@ -226,7 +225,7 @@ def test_invalid_inputs_go_back_to_scout_until_it_fixes_them(jobs, scout):
 def test_inputs_still_invalid_after_two_revisions_fail_the_stage(jobs, scout):
     misaligned = {**IOI, "negative_tokens": [" John", " Anne"]}
     agents = scout(plan(None), plan({"prompts": ["p"]}), plan(misaligned))
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
 
     code, after = run_stage(jobs, job.id)
     assert code == 1
@@ -236,14 +235,14 @@ def test_inputs_still_invalid_after_two_revisions_fail_the_stage(jobs, scout):
     assert after.status == jobs.FAILED and after.stage == "scout"
     assert "still invalid after 2 revisions" in after.error
     assert "negative_tokens has 2 entries but prompts has 1" in after.error
-    assert after.params_dict == {"pathway": "circuit_discovery", "models": [DEFAULT_MODEL]}   # nothing approved
+    assert after.params_dict == {"pathway": "concept_direction", "models": [DEFAULT_MODEL]}   # nothing approved
     assert after.plan_path                                           # but the plan is visible
 
 
 def test_a_block_for_the_wrong_pathway_is_refused():
-    params, errors = catalog.extract_inputs("attribute_audit", plan(IOI), DEFAULT_MODEL)
+    params, errors = catalog.extract_inputs("probe_monitor", plan(IOI), DEFAULT_MODEL)
     assert params is None
-    assert "this job runs 'attribute_audit'" in errors[0]
+    assert "this job runs 'probe_monitor'" in errors[0]
 
 
 def test_without_inputs_removes_only_the_pathway_block():
@@ -257,7 +256,7 @@ def test_without_inputs_removes_only_the_pathway_block():
 # ── Lens and Quill ───────────────────────────────────────────────────────────
 def scouted(jobs, scout):
     scout(plan(IOI))
-    job = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", params={"pathway": "concept_direction"})
     run_stage(jobs, job.id)
     jobs.approve(job.id)
     return job.id
@@ -270,7 +269,7 @@ def test_lens_runs_the_pathway_first_on_the_approved_inputs(jobs, scout, pathway
     assert code == 0
     assert (after.stage, after.status) == ("quill", jobs.AWAITING)
     assert pathway_runs == [IOI]
-    assert "Pathway already run" in lens["plans"][0] and "circuit_found" in lens["plans"][0]
+    assert "Pathway already run" in lens["plans"][0] and "uses_direction" in lens["plans"][0]
     # The inputs are gone from Lens's copy, so it can't rerun them as an extra.
     assert "```json" not in lens["plans"][0]
     assert IOI["prompts"][0] not in lens["plans"][0]
@@ -278,24 +277,24 @@ def test_lens_runs_the_pathway_first_on_the_approved_inputs(jobs, scout, pathway
 
     saved = json.loads((jobs.job_dir(job_id) / "pathway" / "result.json").read_text())
     assert (saved["pathway"], saved["version"], saved["params"]) == (
-        "circuit_discovery", catalog.version("circuit_discovery"), IOI)
+        "concept_direction", catalog.version("concept_direction"), IOI)
 
     bundle = json.loads(open(after.bundle_path).read())
     first, extra = bundle["results"]
     assert (first["role"], first["name"], first["tool"]) == (
-        "pathway", "pathway:circuit_discovery", f"circuit_discovery@v{catalog.version('circuit_discovery')}")
-    assert first["data"]["verdict"] == "circuit_found"
+        "pathway", "pathway:concept_direction", f"concept_direction@v{catalog.version('concept_direction')}")
+    assert first["data"]["verdict"] == "uses_direction"
     assert first["tool_kwargs"] == IOI
     assert (extra["role"], extra["name"]) == ("extra", "logit_lens_ioi")
     assert (bundle["n_total"], bundle["n_success"]) == (2, 2)
-    assert bundle["pathway"]["verdict"] == "circuit_found"
+    assert bundle["pathway"]["verdict"] == "uses_direction"
 
     from quill.mcp_server.src.app.helpers import bundle_to_context
     from quill.mcp_server.src.models.schemas import ExperimentBundle
 
     context = bundle_to_context(ExperimentBundle.from_json(after.bundle_path))
     assert "primary evidence" in context
-    assert context.index("Pathway result (primary evidence): pathway:circuit_discovery") \
+    assert context.index("Pathway result (primary evidence): pathway:concept_direction") \
         < context.index("Extra experiment: logit_lens_ioi")
 
 
@@ -337,7 +336,7 @@ def test_a_rerun_runs_the_pathway_again_on_the_same_inputs(jobs, scout, pathway_
     again = jobs.rerun(job_id)
     assert (again.stage, again.status, again.model) == ("lens", jobs.QUEUED, DEFAULT_MODEL)
     assert again.plan_path == source.plan_path
-    assert again.params_dict == {"pathway": "circuit_discovery", "pathway_params": IOI,
+    assert again.params_dict == {"pathway": "concept_direction", "pathway_params": IOI,
                                  "rerun_of": job_id, "models": [DEFAULT_MODEL]}
 
     code, after = run_stage(jobs, again.id)
@@ -345,7 +344,7 @@ def test_a_rerun_runs_the_pathway_again_on_the_same_inputs(jobs, scout, pathway_
     assert pathway_runs == [IOI, IOI]                # its own run, not the source's result
     assert len(lens["plans"]) == 2
     saved = json.loads((jobs.job_dir(again.id) / "pathway" / "result.json").read_text())
-    assert (saved["verdict"], saved["params"]) == ("circuit_found", IOI)
+    assert (saved["verdict"], saved["params"]) == ("uses_direction", IOI)
 
 
 def test_a_rerun_can_move_the_inputs_to_another_model(jobs, scout, pathway_runs, lens):
@@ -378,25 +377,25 @@ def test_inputs_that_dont_fit_the_new_model_are_refused(jobs, scout, monkeypatch
     with pytest.raises(ValueError, match="can't run on meta-llama/Llama-3.2-1B.*' Mary' is 2 tokens"):
         jobs.rerun(job_id, model="meta-llama/Llama-3.2-1B")
 
-    params = {**jobs.get(job_id).params_dict, "pathway": "feature_explain"}
-    jobs.update(job_id, params=json.dumps(params))
-    with pytest.raises(ValueError, match="needs published SAEs"):
-        jobs.rerun(job_id, model="Qwen/Qwen2.5-1.5B")
-
 
 def test_a_rerun_rechecks_inputs_that_reach_lens_on_another_model(jobs, scout, pathway_runs,
                                                                   lens, monkeypatch):
-    # The dashboard queues a rerun without the tokenizer; Lens checks it.
+    # A rerun queued without the tokenizer check, then moved at the gate; Lens checks it.
     job_id = scouted(jobs, scout)
     again = jobs.rerun(job_id)
-    # As the dashboard does at the gate: the first model and the list together.
-    jobs.update(again.id, model="Qwen/Qwen2.5-1.5B",
-                params=json.dumps({**again.params_dict, "pathway": "feature_explain",
-                                   "models": ["Qwen/Qwen2.5-1.5B"]}))
+    # As at the gate: the first model and the list together.
+    jobs.update(again.id, model="Qwen/Qwen2.5-0.5B",
+                params=json.dumps({**again.params_dict, "models": ["Qwen/Qwen2.5-0.5B"]}))
 
+    class Splits(FakeTokenizer):
+        def encode(self, text, add_special_tokens=False):
+            return [0, 1]
+
+    monkeypatch.setattr(catalog, "_tokenizer",
+                        lambda model: Splits() if model == "Qwen/Qwen2.5-0.5B" else FakeTokenizer())
     code, after = run_stage(jobs, again.id)
     assert code == 1
-    assert "the approved feature_explain inputs can't run on Qwen/Qwen2.5-1.5B" in after.error
+    assert "the approved concept_direction inputs can't run on Qwen/Qwen2.5-0.5B" in after.error
     assert pathway_runs == []
 
 
@@ -406,7 +405,7 @@ def test_only_a_job_with_approved_inputs_can_be_rerun(jobs, scout):
     plain = jobs.create("What heads mediate IOI?")
     with pytest.raises(ValueError, match="no approved pathway inputs"):
         jobs.rerun(plain.id)
-    not_scouted = jobs.create("IOI", params={"pathway": "circuit_discovery"})
+    not_scouted = jobs.create("IOI", params={"pathway": "concept_direction"})
     with pytest.raises(ValueError, match="no approved pathway inputs"):
         jobs.rerun(not_scouted.id)
 
@@ -455,14 +454,13 @@ def choice(name, params=None, why="it asks which heads carry IOI"):
 
 
 def test_under_auto_scout_picks_the_pathway_and_its_inputs(jobs, scout):
-    agents = scout(choice("circuit_discovery", IOI))
+    agents = scout(choice("concept_direction", IOI))
     job = jobs.create("What heads mediate IOI?", params={"pathway": "auto"})
 
     code, after = run_stage(jobs, job.id)
     assert code == 0 and (after.stage, after.status) == ("lens", jobs.AWAITING)
     assert "## Choose a pathway (or none)" in agents[0].messages[0]
-    assert "attribute_audit" not in agents[0].messages[0]          # the old name isn't offered
-    assert after.params_dict == {"pathway": "circuit_discovery", "pathway_params": IOI, "models": [DEFAULT_MODEL],
+    assert after.params_dict == {"pathway": "concept_direction", "pathway_params": IOI, "models": [DEFAULT_MODEL],
                                  "pathway_request": "auto", "pathway_why": "it asks which heads carry IOI"}
 
 
@@ -482,19 +480,19 @@ def test_under_auto_scout_may_choose_no_pathway(jobs, scout, lens):
 
 
 def test_an_unusable_choice_is_sent_back_for_revision(jobs, scout):
-    agents = scout(choice("nope", IOI), choice("circuit_discovery", IOI, why=""),
-                   choice("circuit_discovery", IOI))
+    agents = scout(choice("nope", IOI), choice("concept_direction", IOI, why=""),
+                   choice("concept_direction", IOI))
     job = jobs.create("IOI", params={"pathway": "auto"})
 
     code, after = run_stage(jobs, job.id)
     assert code == 0
     assert "unknown pathway 'nope'" in agents[0].messages[1]
     assert 'needs a "why"' in agents[0].messages[2]
-    assert after.params_dict["pathway"] == "circuit_discovery"
+    assert after.params_dict["pathway"] == "concept_direction"
 
 
 def test_a_retried_auto_scout_chooses_again(jobs, scout):
-    scout(choice("circuit_discovery", IOI))
+    scout(choice("concept_direction", IOI))
     job = jobs.create("IOI", params={"pathway": "auto"})
     run_stage(jobs, job.id)
 
@@ -517,15 +515,15 @@ def test_search_is_off_unless_the_job_asks_for_it(jobs, scout):
 
 
 def test_the_choice_brief_lists_each_pathway_with_its_inputs():
-    brief = catalog.choice_brief("google/gemma-2-2b")             # has SAEs, so every pathway is offered
-    for name in ("circuit_discovery", "concept_direction", "model_diffing", "feature_explain"):
+    brief = catalog.choice_brief("google/gemma-2-2b")
+    for name in ("probe_monitor", "concept_direction"):
         assert f"`{name}`" in brief
-    assert "`other_model` (one string)" in brief
-    assert "`feature_explain`" not in catalog.choice_brief("meta-llama/Llama-3.2-1B")   # no published SAEs
+    for needed in ("`test_prompts`", "`counterfactual_prompts`"):
+        assert needed in brief
 
 
 # ── Models the user chose ────────────────────────────────────────────────────
-GEMMA, QWEN, QWEN_IT = "google/gemma-2-2b", "Qwen/Qwen2.5-1.5B", "Qwen/Qwen2.5-1.5B-Instruct"
+GEMMA, QWEN = "google/gemma-2-2b", "Qwen/Qwen2.5-1.5B"
 
 
 @pytest.fixture
@@ -547,17 +545,13 @@ def test_a_job_keeps_the_models_the_user_chose(jobs):
     # A row written before params.models existed has its one model.
     jobs.update(job.id, params=None)
     assert jobs.get(job.id).models == [QWEN]
-    with pytest.raises(ValueError, match="needs published SAEs"):
-        jobs.create("IOI", model=[GEMMA, QWEN], params={"pathway": "feature_explain"})
-    with pytest.raises(ValueError, match="only for model_diffing"):
-        jobs.create("IOI", params={"pathway": "circuit_discovery", "other_model": QWEN_IT})
 
 
 def test_scout_is_told_the_models_and_keeps_its_plan_to_them(jobs, scout):
     stray = plan(IOI) + "\n- **Model**: meta-llama/Llama-3.2-1B\n"
     ok = plan(IOI) + "\n- **Model**: Qwen2.5-1.5B\n"
     agents = scout(stray, ok)
-    job = jobs.create("IOI", model=[QWEN, GEMMA], params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", model=[QWEN, GEMMA], params={"pathway": "concept_direction"})
     code, after = run_stage(jobs, job.id)
     assert code == 0
     assert "## Models" in agents[0].messages[0] and QWEN in agents[0].messages[0]
@@ -567,7 +561,7 @@ def test_scout_is_told_the_models_and_keeps_its_plan_to_them(jobs, scout):
 
 def test_the_pathway_runs_once_on_each_model(jobs, scout, runs_on, lens):
     scout(plan(IOI))
-    job = jobs.create("IOI", model=[QWEN, GEMMA], params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", model=[QWEN, GEMMA], params={"pathway": "concept_direction"})
     run_stage(jobs, job.id)
     jobs.approve(job.id)
     code, after = run_stage(jobs, job.id)
@@ -584,35 +578,22 @@ def test_the_pathway_runs_once_on_each_model(jobs, scout, runs_on, lens):
     assert after.params_dict["models_run"] == [QWEN, GEMMA]  # what ran: the pathways, and Lens's extra on Gemma
 
 
-def test_model_diffing_compares_the_first_model_with_the_users_other_model(jobs, scout, runs_on, lens):
-    changed = plan({"prompts": ["The capital of France is"], "other_model": "Qwen/Qwen2.5-0.5B"}, "model_diffing")
-    agents = scout(changed, plan({"prompts": ["The capital of France is"]}, "model_diffing"))
-    job = jobs.create("What did tuning change?", model=[QWEN, GEMMA],
-                      params={"pathway": "model_diffing", "other_model": QWEN_IT})
-    run_stage(jobs, job.id)
-    assert "don't change it" in agents[0].messages[1]               # Scout can't swap other_model
-    jobs.approve(job.id)
-    code, _ = run_stage(jobs, job.id)
-    assert code == 0
-    assert runs_on == [(QWEN, {"prompts": ["The capital of France is"], "other_model": QWEN_IT})]
-
-
-def test_a_rerun_copies_the_models_and_other_model_unless_given_new_ones(jobs, scout, runs_on, lens):
-    scout(plan({"prompts": ["The capital of France is"]}, "model_diffing"))
-    job = jobs.create("Q", model=[QWEN, GEMMA], params={"pathway": "model_diffing", "other_model": QWEN_IT})
+def test_a_rerun_copies_the_models_unless_given_new_ones(jobs, scout, runs_on, lens):
+    scout(plan(IOI))
+    job = jobs.create("Q", model=[QWEN, GEMMA], params={"pathway": "concept_direction"})
     run_stage(jobs, job.id)
     jobs.approve(job.id)
     run_stage(jobs, job.id)
 
     again = jobs.rerun(job.id)
-    assert (again.model, again.models, again.params_dict["other_model"]) == (QWEN, [QWEN, GEMMA], QWEN_IT)
+    assert (again.model, again.models) == (QWEN, [QWEN, GEMMA])
     moved = jobs.rerun(job.id, model=["Qwen/Qwen2.5-0.5B"])
     assert (moved.model, moved.models) == ("Qwen/Qwen2.5-0.5B", ["Qwen/Qwen2.5-0.5B"])
 
 
 def test_a_rerun_replays_each_experiment_on_its_own_model_or_on_every_new_one(jobs, scout, runs_on, lens):
     scout(plan(IOI))
-    job = jobs.create("IOI", model=[GEMMA, QWEN], params={"pathway": "circuit_discovery"})
+    job = jobs.create("IOI", model=[GEMMA, QWEN], params={"pathway": "concept_direction"})
     run_stage(jobs, job.id)
     jobs.approve(job.id)
     run_stage(jobs, job.id)

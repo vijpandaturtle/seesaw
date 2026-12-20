@@ -385,8 +385,7 @@ def create(question: str, model: str | list[str] = DEFAULT_MODEL, auto_approve: 
             job (Scout chooses its inputs), or {"pathway": "auto"} to have
             Scout choose the pathway too, or none. {"search": True} gives
             Scout its literature search tools; it plans without them otherwise.
-            {"other_model": name} is what model_diffing compares the first
-            model with, when the user chose it. {"use_case": name} records
+            {"use_case": name} records
             which of seesaw.use_cases the job is for; with no pathway given,
             the use case's main pathway runs. {"behavior": {...}} carries the
             user's examples, non-examples and action (seesaw.behavior);
@@ -406,9 +405,9 @@ def create(question: str, model: str | list[str] = DEFAULT_MODEL, auto_approve: 
 
     models = catalog.as_models(model)
     params = dict(params or {})
-    if not set(params) <= {"pathway", "search", "other_model", "use_case", "behavior"}:
+    if not set(params) <= {"pathway", "search", "use_case", "behavior"}:
         raise ValueError("a research job's params are only {\"pathway\": name or \"auto\", "
-                         "\"search\": bool, \"other_model\": name, \"use_case\": name, "
+                         "\"search\": bool, \"use_case\": name, "
                          "\"behavior\": {examples, non_examples, action}}; "
                          "Scout chooses the pathway's inputs")
     if not question.strip():
@@ -436,16 +435,6 @@ def create(question: str, model: str | list[str] = DEFAULT_MODEL, auto_approve: 
     if name is not None and name != catalog.AUTO and name not in catalog.names():
         raise ValueError(f"unknown pathway {name!r}; expected one of "
                          f"{[catalog.AUTO, *catalog.names()]}")
-    if name == "feature_explain":
-        missing = [m for m in models if not catalog.has_saes(m)]
-        if missing:
-            raise ValueError(catalog._no_saes(missing[0]))
-    if params.get("other_model"):
-        if name not in ("model_diffing", catalog.AUTO):
-            raise ValueError("other_model is only for model_diffing")
-        mismatch = catalog.tokenizer_mismatch(models[0], params["other_model"])
-        if mismatch:
-            raise ValueError(mismatch[0])
     if "search" in params and not isinstance(params["search"], bool):
         raise ValueError("search must be true or false")
     params = {k: v for k, v in params.items() if v is not None}
@@ -468,7 +457,7 @@ def rerun(job_id: str, model: str | list[str] | None = None, auto_approve: bool 
         job_id: A research job whose pathway inputs were approved (it got past
             Scout).
         model: A model, or models, to run on instead of the source job's
-            (which the rerun otherwise copies, with its other_model).
+            (which the rerun otherwise copies).
         auto_approve: Go on to Quill without stopping at its gate.
 
     Raises:
@@ -491,7 +480,7 @@ def rerun(job_id: str, model: str | list[str] | None = None, auto_approve: bool 
     if problems:
         raise ValueError(f"job {job_id}'s inputs can't run on {catalog._on(models)}: " + "; ".join(problems))
     copied = {"pathway": name, "pathway_params": inputs, "rerun_of": source.id, "models": models}
-    for key in ("other_model", "use_case", "behavior"):
+    for key in ("use_case", "behavior"):
         if params.get(key):
             copied[key] = params[key]
     return _insert(source.question, models[0], "lens", auto_approve, copied,

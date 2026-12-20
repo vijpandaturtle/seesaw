@@ -74,47 +74,23 @@ class Trust(NamedTuple):
     thin_below: int = 8
 
 
-_PATCHING = ("Effects are fractions of the clean-minus-corrupted gap, so they are only as "
-             "meaningful as the corrupted prompts.")
-_ALONE = ("A component that only matters alongside others (a backup) looks small when "
-          "tested alone; check the joint result.")
-
 TRUST: dict[Backend, dict[str, Trust]] = {
     "seesaw": {
-        "logit_lens": Trust(caveat=(
-            "Early layers are decoded with the final layer's unembedding, so they can look "
-            "empty even when the information is there.")),
-        "attention_pattern": Trust(thin_below=1, caveat=(
-            "Attention weight is not importance: a head can attend strongly and contribute nothing.")),
-        "direct_logit_attribution": Trust(caveat=(
-            "Counts only what each component writes straight to the output; it misses components "
-            "that act through later ones.")),
+        "answer_scores": Trust(caveat=(
+            "Shows how strongly the model gives the answer, not why.")),
+        "counterfactual": Trust(
+            controls=(Control("control_mean_ld", "attribute-free control prompts", required=False),),
+            caveat="Shows the output depends on the swap, not which part of the model does it."),
         "linear_probe": Trust(
             controls=(Control("shuffled_accuracy", "the same probe trained on shuffled labels"),),
             min_prompts=4,
             caveat="Decodable is not the same as used: follow with directional_ablation."),
-        "feature_search": Trust(caveat=(
-            "Feature labels are written automatically by Neuronpedia and can be wrong.")),
-        "counterfactual": Trust(
-            controls=(Control("control_mean_ld", "attribute-free control prompts", required=False),),
-            caveat="Shows the output depends on the swap, not which part of the model does it."),
-        "attribution_patching": Trust(caveat=_PATCHING),
-        "feature_attribution": Trust(caveat=(
-            "Feature labels are written automatically by Neuronpedia and can be wrong.")),
-        "edge_attribution_patching": Trust(caveat=_PATCHING),
-        "circuit_tracing": Trust(thin_below=1, caveat=(
-            "Explains one prompt through a replacement model; check the share of influence "
-            "through error nodes before trusting it.")),
-        "ablation": Trust(caveat=(
-            "Zero and mean ablation push activations off-distribution and miss backup heads; "
-            "patching is the cleaner test.")),
-        "activation_patching": Trust(caveat=_PATCHING),
-        "head_patching": Trust(caveat=f"{_PATCHING} {_ALONE}"),
-        "circuit_evaluation": Trust(controls=(
-            Control("random_faithfulness", "random head sets of the same size, kept"),
-            Control("random_necessity", "random head sets of the same size, removed"),
-        )),
-        "path_patching": Trust(caveat=f"{_PATCHING} {_ALONE}"),
+        "probe_transfer": Trust(controls=(
+            Control("shuffled_accuracy", "shuffled labels"),
+            Control("embedding_accuracy", "a probe on the embeddings alone"),
+            Control("text_baseline_accuracy", "a bag-of-words classifier with no model"),
+        ), min_prompts=4,
+            caveat="The held-out texts test transfer only as far as they differ from the training texts."),
         "steering_vector": Trust(controls=(
             Control("random_abs_slope", "random directions of the same size"),
             Control("control_loss_after", "language-modelling loss with the strongest push"),
@@ -123,56 +99,6 @@ TRUST: dict[Backend, dict[str, Trust]] = {
             Control("random_fraction_removed", "random directions removed the same way"),
             Control("control_loss_after", "language-modelling loss with the direction removed"),
         )),
-        "feature_clamping": Trust(controls=(
-            Control("random_joint_change", "the same number of random active features"),
-        )),
-        "answer_scores": Trust(caveat=(
-            "Shows how strongly the model gives the answer, not why.")),
-        "probe_transfer": Trust(controls=(
-            Control("shuffled_accuracy", "shuffled labels"),
-            Control("embedding_accuracy", "a probe on the embeddings alone"),
-            Control("text_baseline_accuracy", "a bag-of-words classifier with no model"),
-        ), min_prompts=4,
-            caveat="The held-out texts test transfer only as far as they differ from the training texts."),
-        "feature_lookup": Trust(thin_below=1, caveat=(
-            "Feature labels are written automatically by Neuronpedia and can be wrong.")),
-        "mlp_patching": Trust(caveat=f"{_PATCHING} {_ALONE}"),
-        "leace_erasure": Trust(controls=(
-            Control("random_fraction_removed", "random erasers of the same rank"),
-            Control("control_loss_after", "language-modelling loss with the erasers applied"),
-        ), caveat="LEACE removes what a linear readout could see; a nonlinear one might still see it."),
-        "causal_tracing": Trust(caveat=(
-            "Noised embeddings are unnatural input: recovery shows where clean information helps, "
-            "not the whole mechanism.")),
-        "rome_edits": Trust(caveat=(
-            "The key covariance comes from a short built-in corpus, so specificity is rougher than "
-            "published ROME numbers.")),
-        "patchscope": Trust(caveat=(
-            "The model is asked to repeat a patched state; it reads what that state encodes, not "
-            "what the original prompt used it for.")),
-        "kv_head_patching": Trust(caveat=f"{_PATCHING} {_ALONE}"),
-        "feature_steering": Trust(controls=(
-            Control("random_abs_slope", "random directions pushed the same way"),
-            Control("control_loss_after", "language-modelling loss with the strongest push"),
-        ), caveat="A large push can move the output by damaging the model; compare the loss."),
-        "model_diff": Trust(caveat=(
-            "Covers only these prompts: a change that shows up on other inputs won't appear here.")),
-    },
-    "lever": {
-        "logit_lens": Trust(caveat=(
-            "Early layers are decoded with the final layer's unembedding, so they can look "
-            "empty even when the information is there.")),
-        "clip_direct_effects": Trust(caveat=(
-            "Counts only direct effects on the embedding; it misses components that act "
-            "through later ones.")),
-        "vision_ablation": Trust(caveat=(
-            "Mean and zero ablation push the LM off-distribution; a drop can be damage, not reliance.")),
-        "image_token_ablation": Trust(caveat=(
-            "Wiping tokens is a blunt edit; a late layer can look necessary because the model breaks.")),
-        "activation_patching": Trust(caveat=(
-            "Effects are fractions of the clean-minus-corrupted gap, so they are only as "
-            "meaningful as the corrupted images.")),
-        "clip_head_ablation": Trust(caveat=_ALONE),
     },
 }
 

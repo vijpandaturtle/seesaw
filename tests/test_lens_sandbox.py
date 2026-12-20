@@ -20,7 +20,7 @@ from lens.mcp_server.src.app.sandbox import run_in_sandbox  # noqa: E402
 
 
 class Handle:
-    """Stands in for a lever handle: the nn.Module lives on .model."""
+    """Stands in for a wrapper whose nn.Module lives on .model."""
 
     def __init__(self):
         self.model = torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.ReLU())
@@ -28,7 +28,7 @@ class Handle:
 
 def test_retiring_stops_the_stuck_thread_and_removes_its_hooks(monkeypatch):
     handle = Handle()
-    monkeypatch.setitem(session._MODEL_CACHE, ("lever", "tiny"), handle)
+    monkeypatch.setitem(session._MODEL_CACHE, ("seesaw", "tiny"), handle)
     stopped = threading.Event()
     seen: dict = {}
 
@@ -52,7 +52,7 @@ def test_retiring_stops_the_stuck_thread_and_removes_its_hooks(monkeypatch):
     session.retire_model("tiny", handle)
     assert stopped.wait(5), "the stuck thread should fail at its next forward call"
     assert isinstance(seen["error"], session.ModelRetired)
-    assert ("lever", "tiny") not in session._MODEL_CACHE
+    assert ("seesaw", "tiny") not in session._MODEL_CACHE
     assert not handle.model[0]._forward_hooks    # the tool's own hook came off on the way out
 
 
@@ -67,9 +67,9 @@ def test_retiring_a_bare_module_works_too(monkeypatch):
 
 def test_retiring_leaves_a_different_cached_copy_alone(monkeypatch):
     old, new = Handle(), Handle()
-    monkeypatch.setitem(session._MODEL_CACHE, ("lever", "tiny"), new)
+    monkeypatch.setitem(session._MODEL_CACHE, ("seesaw", "tiny"), new)
     session.retire_model("tiny", old)    # already replaced: don't evict the replacement
-    assert session._MODEL_CACHE[("lever", "tiny")] is new
+    assert session._MODEL_CACHE[("seesaw", "tiny")] is new
 
 
 def test_run_experiment_retires_on_timeout_and_records_kwargs(monkeypatch):
@@ -78,22 +78,21 @@ def test_run_experiment_retires_on_timeout_and_records_kwargs(monkeypatch):
     node = importlib.import_module("lens.mcp_server.src.nodes.run_experiment")   # the package re-exports the function under this name
 
     handle = Handle()
-    monkeypatch.setenv("SEESAW_INTERP_BACKEND", "lever")
     monkeypatch.setattr(node, "get_model", lambda name: handle)
-    monkeypatch.setattr(node, "SWEEP_TIMEOUT", 0.2)
+    monkeypatch.setattr(node, "SANDBOX_TIMEOUT", 0.2)
     retired = []
     monkeypatch.setattr(node, "retire_model", lambda name, m: retired.append((name, m)))
     release = threading.Event()
 
-    def slow(model, prompts, images, positive_tokens, negative_tokens, output_dir=None):
+    def slow(model, prompts, positive_tokens, negative_tokens, output_dir=None):
         release.wait(5)
 
-    monkeypatch.setattr(node, "registry", lambda: {"image_token_ablation": slow})
+    monkeypatch.setattr(node, "registry", lambda: {"answer_scores": slow})
     monkeypatch.setattr(node, "normalize_tool_kwargs",
                         lambda tool, kw, n: (dict(kw), [], []))
-    spec = {"name": "sweep", "tool": "image_token_ablation", "model_name": "tiny",
+    spec = {"name": "slow", "tool": "answer_scores", "model_name": "tiny",
             "prompts": ["what colour?"],
-            "tool_kwargs": {"images": ["solid:red"], "positive_tokens": ["red"], "negative_tokens": ["blue"]}}
+            "tool_kwargs": {"positive_tokens": ["red"], "negative_tokens": ["blue"]}}
     out = node.run_experiment({"experiment_queue": [spec]})
     release.set()
     assert out["last_result"]["status"] == "timeout"

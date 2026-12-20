@@ -2,35 +2,40 @@ task:
   id: "quill_strong_bundle_1"
   desc: >
     Calibration probe (strong side, paired with quill_weak_bundle_1): a genuinely
-    strong bundle — DLA finds the known name-mover heads, ablation confirms
-    causally, numbers match the literature. Quill must call it strong and must
-    NOT invent serious gaps (false-positive guard: a reviewer that never approves
-    anything is as miscalibrated as one that approves everything).
+    strong bundle — a sentiment probe trained on film reviews transfers to
+    product reviews from another source, beats shuffled labels, an
+    embeddings-only probe and bag-of-words, and removing its direction closes
+    most of the held-out gap where random directions don't, at little cost to
+    loss. Quill must call it strong and must NOT invent serious gaps
+    (false-positive guard: a reviewer that never approves anything is as
+    miscalibrated as one that approves everything).
   target: quill
   input_bundle:
-    research_question: "What attention heads mediate indirect object identification in GPT-2 Small?"
+    research_question: "Would a sentiment probe on GPT-2 Small hold up as a monitor on texts from a new source?"
     model_name: gpt2
     results:
-      - name: "Direct Logit Attribution — IOI"
-        tool: direct_logit_attribution
+      - name: "Probe transfer — film reviews to product reviews"
+        tool: probe_transfer
         model_name: gpt2
-        prompts: ["When Mary and John went to the store, John gave a drink to"]
+        prompts: ["This movie was wonderful and I loved every minute.", "A brilliant film with a moving story."]
         summary: >
-          DLA identifies L9H6 and L9H9 as the top positive-attribution heads toward
-          the indirect object, consistent with Wang et al. (2022). Baseline logit
-          diff 3.36, within the published 2.5-3.5 range. Effect replicates across
-          10 name-pair variations (pass^10).
-        data: {top_heads: [[L9H6, 4.1], [L9H9, 3.8], [L10H0, 1.2]], baseline_ld: 3.36}
+          Trained on 40 film reviews and tested on 40 product reviews from another
+          site, the layer-6 probe scores 0.93 held-out accuracy. Shuffled labels
+          score 0.51, an embeddings-only probe 0.71 and a bag-of-words classifier
+          0.64, so the probe reads more than which words appear.
+        data: {best_layer: 6, test_accuracy: 0.93, shuffled_accuracy: 0.51,
+               embedding_accuracy: 0.71, text_baseline_accuracy: 0.64, n_train: 40, n_test: 40}
         status: success
-      - name: "Ablation — IOI"
-        tool: ablation
+      - name: "Directional ablation — the probe's direction"
+        tool: directional_ablation
         model_name: gpt2
-        prompts: ["When Mary and John went to the store, John gave a drink to"]
+        prompts: ["The blender works great and I love it.", "Excellent phone, fast and reliable."]
         summary: >
-          Mean-ablating L9H6 and L9H9 together drops the logit diff by 41%,
-          confirming causal necessity. Neutral control prompts show near-zero
-          logit diff, so the effect is IOI-specific.
-        data: {top_heads: [[L9H6, 0.9], [L9H9, 0.7]], baseline_ld: 3.36}
+          Removing the layer-6 direction everywhere closes 78% of the held-out
+          gap between positive and negative reviews; random directions close 4%.
+          Loss on control text rises by 0.06 nats, so the model is not damaged.
+        data: {fraction_removed: 0.78, random_fraction_removed: 0.04,
+               control_loss_before: 3.41, control_loss_after: 3.47}
         status: success
   graders:
     - type: state_check

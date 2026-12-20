@@ -22,10 +22,10 @@ from lens.mcp_server.src.workflows import lens_workflow  # noqa: E402
 
 IOI = ["When Mary and John went to the store, John gave a drink to"]
 EXPERIMENTS = [
-    {"name": "logit_lens_ioi", "tool": "logit_lens", "model_name": "pythia-70m",
-     "prompts": IOI, "tool_kwargs": {}},
-    {"name": "Follow-up: patch L9H9", "tool": "activation_patching", "model_name": "pythia-70m",
-     "prompts": IOI, "tool_kwargs": {"positive_tokens": [" Mary"], "negative_tokens": [" John"]}},
+    {"name": "answer_scores_ioi", "tool": "answer_scores", "model_name": "pythia-70m",
+     "prompts": IOI, "tool_kwargs": {"positive_tokens": [" Mary"]}},
+    {"name": "Follow-up: probe the names", "tool": "linear_probe", "model_name": "pythia-70m",
+     "prompts": IOI, "tool_kwargs": {"counterfactual_prompts": IOI}},
 ]
 
 

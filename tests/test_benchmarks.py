@@ -107,7 +107,7 @@ def test_a_probe_that_does_not_transfer_is_flagged():
 def test_bench_command_lists_and_summarizes(monkeypatch, capsys, tmp_path):
     from seesaw import cli
 
-    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setattr(cli, "load_dotenv", lambda *_: None)
     monkeypatch.setattr(sys, "argv", ["seesaw", "bench"])
     assert cli.main() == 0
     assert "build_a_safety_monitor" in capsys.readouterr().out

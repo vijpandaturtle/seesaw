@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "seesaw"
 version = "0.1.0"
-description = "Accessible, pragmatic interpretability with agentic AI"
+description = "Agents that build activation probes and test whether they hold up as runtime monitors"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = { text = "Apache-2.0" }
-keywords = ["mechanistic-interpretability", "agents", "transformer-lens", "langgraph", "mcp"]
+keywords = ["interpretability", "probing", "ai-safety", "monitoring", "agents", "transformer-lens"]
 
 # Core: Scout + Quill + orchestrator + eval loaders (no torch — see extras).
 dependencies = [
@@ -34,13 +34,6 @@ experiments = [
     "matplotlib",
     # 4.0 removed HookedTransformer, which Lens and the pathways use.
     "transformer-lens>=3.5,<4",
-    "sae-lens",
-]
-# The lever interp backend (SEESAW_INTERP_BACKEND=lever): vision-language
-# models through lever. Needs [experiments] too, for torch and the plots.
-lever = [
-    "lever-interp @ git+https://github.com/vijpandaturtle/lever-interp.git",
-    "pillow",
 ]
 # The eval suite and the test suite
 eval = [

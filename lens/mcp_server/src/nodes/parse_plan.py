@@ -8,9 +8,8 @@ from ..tools import (
 
 # What to do when the plan gives no inputs, per backend.
 _DEFAULT_INPUTS = {
-    "seesaw": "If no specific prompts are given, generate 2-3 appropriate IOI-style prompts.",
-    "lever":  "If no specific images are given, build them from the synthetic forms "
-              "('text:<words>', 'solid:<colour>', '+text:<words>') to fit the question.",
+    "seesaw": "If no specific prompts are given, write at least 8 texts with the property and 8 "
+              "without, matched in length and topic.",
 }
 from ..utils import make_llm
 
@@ -34,8 +33,8 @@ def parse_plan(state: dict) -> dict:
         f"tool_kwargs are missing or misnamed cannot run:\n"
         f"{tool_kwargs_guide()}\n\n"
         f"Give one positive/negative token per prompt, in the same order as prompts\n"
-        f"(a single pair is applied to every prompt). Corrupted and counterfactual prompts\n"
-        f"are one per prompt, in the same order, and must tokenize to the same length.\n"
+        f"(a single pair is applied to every prompt). Counterfactual prompts are one per\n"
+        f"prompt, in the same order, and should tokenize to the same length.\n"
         f"Token strings need exactly the spacing the model would produce: a leading space\n"
         f"mid-sentence in a text model (' Mary' not 'Mary'), none at the start of a chat answer.\n"
         f"{_DEFAULT_INPUTS[active_backend()]}\n\n"

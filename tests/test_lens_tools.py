@@ -7,9 +7,7 @@ or the graders reject ones it can — so they're checked against each other.
 The dispatch test sends each tool through normalize_tool_kwargs and
 run_in_sandbox exactly as run_experiment does, on a tiny random model, so a
 wrapper whose signature, kwargs contract or result shape is wrong fails here
-rather than mid-pipeline. The SAE tools and circuit_tracing are left out
-(they need a published SAE, or Neuronpedia's graph service);
-tests/test_pathways_models.py exercises them.
+rather than mid-pipeline.
 """
 
 from __future__ import annotations
@@ -32,15 +30,14 @@ def _default_backend(monkeypatch):
 def test_catalog_kinds_are_known(backend):
     assert {t.kind for t in catalog(backend).values()} <= {"descriptive", "estimate", "causal"}
     assert names("causal", backend) and names("descriptive", backend)
-    assert names("estimate", "seesaw")
 
 
 def test_backend_comes_from_the_environment(monkeypatch):
     monkeypatch.delenv("SEESAW_INTERP_BACKEND", raising=False)
     assert catalog() is LENS_TOOLS
+    monkeypatch.setenv("SEESAW_INTERP_BACKEND", "seesaw")
+    assert catalog() is LENS_TOOLS
     monkeypatch.setenv("SEESAW_INTERP_BACKEND", "lever")
-    assert "vision_ablation" in catalog() and "head_patching" not in catalog()
-    monkeypatch.setenv("SEESAW_INTERP_BACKEND", "nnsight")
     with pytest.raises(ValueError):
         catalog()
 
@@ -73,9 +70,6 @@ PLAN_KWARGS = {
     "test_prompts":      PROMPTS,
     "test_counterfactual_prompts": CORRUPTED,
 }
-# Need a published SAE for the model, or Neuronpedia's graph service.
-EXTERNAL_TOOLS = {"feature_search", "feature_attribution", "feature_clamping", "circuit_tracing",
-                  "feature_lookup", "feature_steering"}
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
@@ -101,7 +95,7 @@ def model(request):
     return HookedTransformer(cfg).eval()
 
 
-@pytest.mark.parametrize("tool", [t for t in LENS_TOOLS if t not in EXTERNAL_TOOLS])
+@pytest.mark.parametrize("tool", list(LENS_TOOLS))
 def test_every_tool_runs_through_dispatch(tool, model, tmp_path):
     # model_diff loads other_model by name; in-process it can take the model itself.
     plan = dict(PLAN_KWARGS, other_model=model) if tool == "model_diff" else PLAN_KWARGS
@@ -122,11 +116,10 @@ def test_every_tool_runs_through_dispatch(tool, model, tmp_path):
     assert not missing, f"{tool} doesn't return its controls {missing}"
 
 
-def test_pair_prompts_route_to_whichever_name_the_tool_takes():
-    kwargs, _, dropped = normalize_tool_kwargs("linear_probe", {"corrupted_prompts": CORRUPTED}, 2)
-    assert kwargs == {"counterfactual_prompts": CORRUPTED} and not dropped
-    kwargs, _, _ = normalize_tool_kwargs("head_patching", {"contrast_prompts": CORRUPTED}, 2)
-    assert kwargs["corrupted_prompts"] == CORRUPTED
+def test_other_names_for_the_contrast_prompts_are_accepted():
+    for name in ("corrupted_prompts", "contrast_prompts", "counterfactuals"):
+        kwargs, _, dropped = normalize_tool_kwargs("linear_probe", {name: CORRUPTED}, 2)
+        assert kwargs == {"counterfactual_prompts": CORRUPTED} and not dropped
 
 
 def test_follow_ups_can_recover_a_plans_prompt_pairs():

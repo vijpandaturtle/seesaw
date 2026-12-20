@@ -7,7 +7,7 @@ from ..utils import make_llm
 
 def data_preview(data: dict, limit: int = 2_000) -> str:
     """The data as JSON, short values first, so a large matrix can't push the
-    headline numbers (top_heads, baselines) past the cut-off."""
+    headline numbers (best layer, baselines) past the cut-off."""
     ordered = dict(sorted(data.items(), key=lambda kv: len(json.dumps(kv[1], default=str))))
     return json.dumps(ordered, indent=2, default=str)[:limit]
 

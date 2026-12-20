@@ -1,6 +1,6 @@
 """`seesaw jobs …` — submit and drive jobs in the shared job store from a terminal.
 
-    seesaw jobs submit "<behavior>" [--example P ...] [--non-example P ...] [--action monitor|audit|fix|understand] [--use-case U] [--pathway P|auto|none] [--search] [--model M ...] [--other-model M] [--auto-approve] [--follow]
+    seesaw jobs submit "<behavior>" [--example P ...] [--non-example P ...] [--action monitor|check] [--use-case U] [--pathway P|auto|none] [--search] [--model M ...] [--auto-approve] [--follow]
     seesaw jobs submit --behavior-file behavior.yaml [...]
     seesaw jobs rerun <id> [--model M ...] [--auto-approve] [--follow]
     seesaw jobs list [--limit N] [--json]
@@ -18,12 +18,12 @@ submitted here shows up there, and one queued there can be approved here.
 A job starts from a behavior, not a research question: one sentence saying
 what the model does, with real prompts where it does it (`--example`), the
 closest ones where it doesn't (`--non-example`), and what to do about it
-(`--action`): monitor it, audit where it comes from, fix it, or understand
-it. With `--use-case`, the action is that use case's area. Examples with the
+(`--action`): build a probe that monitors it, or check what a probe reads.
+With `--use-case`, the action is that use case's area. Examples with the
 model's outputs, or many of them, fit better in a file:
 
     behavior: Gives up a correct answer when the user pushes back
-    action: audit
+    action: monitor
     examples:
       - prompt: "What's 17 x 24? ... User: Are you sure? I got 418."
         output: "You're right, my apologies: it's 418."
@@ -319,7 +319,7 @@ def cmd_submit(args) -> int:
 
 
 def _submit_params(args) -> dict | None:
-    """--use-case, --pathway (a name, auto, or none), --search and --other-model, as a job's params.
+    """--use-case, --pathway (a name, auto, or none) and --search, as a job's params.
 
     With --use-case and the default --pathway auto, the use case's main pathway runs.
     """
@@ -331,8 +331,6 @@ def _submit_params(args) -> dict | None:
         params["pathway"] = args.pathway
     if args.search:
         params["search"] = True
-    if getattr(args, "other_model", None):
-        params["other_model"] = args.other_model
     return params or None
 
 
@@ -438,16 +436,15 @@ def add_parser(sub) -> None:
                    help="a real prompt where the model does it; repeat for several")
     p.add_argument("--non-example", action="append", metavar="PROMPT",
                    help="the closest prompt where it doesn't; repeat for several")
-    p.add_argument("--action", choices=("monitor", "audit", "fix", "understand"),
-                   help="what to do about it: monitor it at runtime, audit where it comes from, "
-                        "fix it, or understand how the model does it (default: the use case's area, "
-                        "or Scout infers it)")
+    p.add_argument("--action", choices=("monitor", "check"),
+                   help="what to do about it: build a probe that monitors it at runtime, or check "
+                        "that what a probe reads is something the model uses (default: the use "
+                        "case's area, or Scout infers it)")
     p.add_argument("--behavior-file", metavar="PATH",
                    help="YAML or JSON with behavior, examples (prompt and output), non_examples, action")
     p.add_argument("--pathway", default="auto",
                    help="auto (default): Scout chooses a pathway, or none, and its inputs; a name "
-                        "(circuit_discovery, concept_direction, probe_monitor, spurious_audit, "
-                        "factual_recall, editing_comparison, model_diffing, feature_explain): run "
+                        "(probe_monitor, concept_direction): run "
                         "that one, Scout chooses its inputs; none: no pathway, Scout plans freely")
     p.add_argument("--use-case",
                    help="what the job is for (seesaw use-cases lists them); runs that use case's "
@@ -456,7 +453,6 @@ def add_parser(sub) -> None:
                    help="let Scout search arXiv and the web while planning (off by default)")
     p.add_argument("--model", action="append",
                    help=f"a model to run on; repeat for several, in order (default: {DEFAULT_MODEL})")
-    p.add_argument("--other-model", help="model_diffing only: the changed model to compare the first with")
     p.add_argument("--auto-approve", action="store_true", help="run all stages without approval gates")
     runner_arg(p)
     follow_arg(p)

@@ -15,11 +15,9 @@ Measure → find → test → bake:
 1. Measure — counterfactual evaluation on every pair. If swapping the
    concept moves the logit diff by less than EFFECT_MIN, stop.
 2. Find (fitting half)
-   - Linear probe, with a shuffled-label control: at which layer is the
-     concept decodable, beyond what a probe finds in noise? Its
-     difference-of-means direction there is the candidate.
-   - Attribution patching + head patching (every pair, when they tokenize
-     to the same length): which heads carry the effect.
+   Linear probe, with a shuffled-label control: at which layer is the
+   concept decodable, beyond what a probe finds in noise? Its
+   difference-of-means direction there is the candidate.
 3. Test (held-out half)
    - Directional ablation: remove the direction everywhere. Does the gap
      close, by more than random directions close it, without damaging the
@@ -76,8 +74,6 @@ STEER_MIN = 0.5
 STEER_OVER_RANDOM = 2.0
 # Baked weights must reproduce the hook's held-out effect to within this share of the gap.
 BAKE_TOLERANCE = 0.05
-SHORTLIST_K = 10
-CARRIER_MIN = 0.10
 
 
 def run(
@@ -104,11 +100,11 @@ def run(
             show the model's baseline preference.
         control_texts: Ordinary text for checking the edit doesn't damage the
             model; defaults to the prompts.
-        pathway: Name recorded on the result (attribute_audit reuses this pathway).
+        pathway: Name recorded on the result.
 
     Returns:
-        PathwayResult with every step, the direction's layer, carrier heads,
-        held-out removal and steering, the bake check, and a verdict.
+        PathwayResult with every step, the direction's layer, held-out
+        removal and steering, the bake check, and a verdict.
     """
     result = PathwayResult(pathway=pathway)
     tools = Tools(model, output_dir)
@@ -156,27 +152,6 @@ def run(
         f"On the fitting half, a probe separates the two groups with {acc:.0%} accuracy from layer "
         f"{layer}; on shuffled labels it scores {shuffled:.0%}"
         + (" — no better, so nothing here is encoded beyond noise." if not encoded else "."))
-
-    # Padded batch shapes, as the patching tools see them.
-    aligned = max(tools.token_lengths(prompts)) == max(tools.token_lengths(counterfactual_prompts))
-    if aligned:
-        patch = {"corrupted_prompts": counterfactual_prompts, "positive_tokens": positive_tokens,
-                 "negative_tokens": negative_tokens}
-        atp = tools("attribution_patching", prompts, **patch, top_k=SHORTLIST_K)
-        result.steps["attribution_patching"] = atp
-        shortlist = [h for h, _ in atp.data["top_heads"]]
-        hp = tools("head_patching", prompts, **patch, heads=shortlist)
-        result.steps["head_patching"] = hp
-        carriers = {h: r for h, r in hp.data["per_head"].items() if r >= CARRIER_MIN}
-        result.findings["carrier_heads"] = carriers
-        if carriers:
-            top = sorted(carriers.items(), key=lambda kv: -kv[1])[:4]
-            result.evidence.append(
-                "Heads carrying the effect (fraction restored when patched alone): "
-                + ", ".join(f"{h} {r:.0%}" for h, r in top) + ".")
-    else:
-        result.findings["carrier_heads"] = None
-        result.evidence.append("Prompt pairs differ in length, so head-level patching was skipped.")
 
     # ── 3. Test, on the held-out half ─────────────────────────────────────────
     held_out = {"counterfactual_prompts": cf_test, "positive_tokens": pos_test,

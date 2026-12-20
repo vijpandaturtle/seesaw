@@ -120,10 +120,9 @@ def _cmd_use_cases(args) -> int:
         for name, case in use_cases.USE_CASES.items():
             if case.area != area:
                 continue
-            how = ", ".join(case.pathways or case.tools) or "-"
-            print(f"  {case.status:8s} {case.modality:6s} {name:30s} {how}")
-            if area != "understand":
-                print(f"  {'':16s} metric:   {case.metric}\n  {'':16s} baseline: {case.baseline}")
+            how = ", ".join(case.pathways) or "-"
+            print(f"  {case.status:8s} {name:30s} {how}")
+            print(f"  {'':8s} metric:   {case.metric}\n  {'':8s} baseline: {case.baseline}")
         print()
     return 0
 
