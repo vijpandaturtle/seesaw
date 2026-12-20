@@ -1,4 +1,4 @@
-"""Seesaw — will this activation probe hold up as a runtime monitor? Agents that build and stress-test probes.
+"""Seesaw — stress-test activation probes before you ship them as monitors.
 
 Public API (everything else in this repo is internal):
 

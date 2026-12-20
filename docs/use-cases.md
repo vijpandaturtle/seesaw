@@ -1,8 +1,10 @@
-# Seesaw use-cases: what to ask, and which pathway answers it
+# What to test with Seesaw
 
-A pathway is a fixed, hand-coded investigation with a verdict at the end
-([`seesaw/pathways/`](../seesaw/pathways/)). Seesaw has two, both about probes as runtime monitors.
-This guide gives sample questions for each, and what a good question looks like.
+Seesaw has two pathways, fixed investigations that end in a verdict
+([`seesaw/pathways/`](../seesaw/pathways/)). One builds a probe and tries to break it; the other
+checks that the probe reads something the model uses. This guide gives sample behaviors for each,
+and says what makes a good one. For how a job runs and how to read the verdict, see
+[DOCS.md](../DOCS.md#2-your-first-job).
 
 ## Pick a purpose
 

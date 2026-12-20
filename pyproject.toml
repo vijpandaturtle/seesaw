@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "seesaw"
 version = "0.1.0"
-description = "Agents that build activation probes and test whether they hold up as runtime monitors"
+description = "Agents that stress-test activation probes before you ship them as monitors"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 license = { text = "Apache-2.0" }
