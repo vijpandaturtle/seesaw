@@ -2,7 +2,7 @@
 feature_steering, feature_lookup.
 
 The agent names a layer; the SAE comes from SAELens's directory
-(seesaw.interp.feature_extraction.sae.find_sae), preferring the release
+(lever.text.feature_extraction.sae.find_sae), preferring the release
 Neuronpedia hosts so features come back with explanations. Every tool here
 defaults to the same layer, so a feature index from feature_attribution
 means the same feature when feature_clamping gets it.
@@ -12,12 +12,12 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.feature_extraction import feature_attribution as _feature_attribution
-from seesaw.interp.feature_extraction import feature_search as _feature_search
-from seesaw.interp.feature_extraction import neuronpedia as _neuronpedia
-from seesaw.interp.feature_extraction.sae import find_sae, load_sae
-from seesaw.interp.steering import feature_clamping as _feature_clamping
-from seesaw.interp.steering import feature_steering as _feature_steering
+from lever.text.feature_extraction import feature_attribution as _feature_attribution
+from lever.text.feature_extraction import feature_search as _feature_search
+from lever.text.feature_extraction import neuronpedia as _neuronpedia
+from lever.text.feature_extraction.sae import find_sae, load_sae
+from lever.text.steering import feature_clamping as _feature_clamping
+from lever.text.steering import feature_steering as _feature_steering
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

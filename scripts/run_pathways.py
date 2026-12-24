@@ -63,7 +63,7 @@ def attribute_audit_control(model):
 
 def circuit_tracing(model):
     """Reads the public Dallas → Austin graph on Neuronpedia (Gemma-2-2B); generates nothing."""
-    from seesaw.interp.circuit_finding import circuit_tracing as ct
+    from lever.text.circuit_finding import circuit_tracing as ct
 
     out = OUT / "circuit_tracing"
     r = ct.compute(out, slug="gemma-fact-dallas-austin", top_k=15)

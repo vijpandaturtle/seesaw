@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.model_diffing.diff.
+"""Agent-facing wrapper over lever.text.model_diffing.diff.
 
 The changed model is named, not passed: a model can't be sent to the GPU app,
 so it's loaded here the way Lens loads every model (cached after the first
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.model_diffing import diff as _diff
+from lever.text.model_diffing import diff as _diff
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

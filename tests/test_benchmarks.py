@@ -53,7 +53,7 @@ def test_every_benchmark_is_for_a_known_use_case():
 
 
 def test_features_match_the_pathway_at_the_last_token(model):
-    from seesaw.interp.probing.linear_probe import _final_resids
+    from lever.text.probing.linear_probe import _final_resids
 
     texts = ["short one", "a somewhat longer text than the first"]
     f = sm.features(model, texts, max_tokens=64, batch_size=1)

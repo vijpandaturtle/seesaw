@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.causal_interventions.attribution_patching."""
+"""Agent-facing wrapper over lever.text.causal_interventions.attribution_patching."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.causal_interventions import attribution_patching as _atp
+from lever.text.causal_interventions import attribution_patching as _atp
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

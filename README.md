@@ -185,7 +185,7 @@ Every agent shares the same internal structure — `app/`, `config/`, `models/`,
 
 The pipeline is deliberately simple: a fixed-order **prompt-chaining workflow**, not autonomous multi-agent routing. Scout always runs first, Lens second, Quill third, and no agent decides who runs next. That keeps the system predictable and easy to debug.
 
-The interpretability code is a plain library, separate from the agents: `seesaw.interp` holds the tools and `seesaw.pathways` holds the pathways. You can call either from a notebook without any agent; see [DOCS.md](DOCS.md#library-api).
+The interpretability code is separate from the agents: the tools are [Lever](https://github.com/vijpandaturtle/lever-interp)'s (`lever.text`), and `seesaw.pathways` chains them into pathways. You can call either from a notebook without any agent; see [DOCS.md](DOCS.md#library-api).
 
 <br>
 

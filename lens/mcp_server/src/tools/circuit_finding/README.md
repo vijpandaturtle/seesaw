@@ -2,7 +2,7 @@
 
 Identifying which subgraph of components implements a behavior. induction_heads and IOI are worked examples, not tools, so they're intentionally excluded here.
 
-## Built in `seesaw.interp.circuit_finding`
+## Built in `lever.text.circuit_finding`
 The computation lives in the library; the Lens wrapper is in `lens/mcp_server/src/tools/` and the tool is in `shared/lens_tools.py`.
 - `circuit_evaluation` — faithfulness (only the circuit kept) and necessity (circuit removed), each against random circuits of the same size
 - `edge_attribution_patching` — EAP / EAP-IG: every sender → receiver edge's estimated patching effect

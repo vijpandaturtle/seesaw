@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.causal_interventions.activation_patching.
+"""Agent-facing wrapper over lever.text.causal_interventions.activation_patching.
 
 The real computation lives in the library; this just adapts its InterpResult
 into the ExperimentResult shape Lens's graph and Quill expect.
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.causal_interventions import activation_patching as _activation_patching
+from lever.text.causal_interventions import activation_patching as _activation_patching
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

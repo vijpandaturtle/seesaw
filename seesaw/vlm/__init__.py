@@ -1,12 +1,12 @@
 """Interpretability for vision-language models, built on lever — Lens's second backend.
 
-`seesaw.interp` is written against TransformerLens, which doesn't wrap
-vision-language architectures. This package runs the same kind of experiment
+Lever's text tools (`lever.text`) are written against TransformerLens, which
+doesn't wrap vision-language architectures. This package runs the same kind of experiment
 on LLaVA, Qwen-VL and CLIP through lever (github.com/vijpandaturtle/lever-interp),
 which hooks the unmodified Hugging Face model, so what gets measured is the
 model's own forward pass (its image preprocessing, token merging and RoPE).
 
-Like `seesaw.interp`, nothing here knows about agents: every function takes a
+Like `lever.text`, nothing here knows about agents: every function takes a
 loaded model plus plain arguments and returns an `InterpResult`.
 
     vlm/

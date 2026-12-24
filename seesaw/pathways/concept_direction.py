@@ -51,7 +51,7 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.result import InterpResult
+from lever.text.result import InterpResult
 
 from .result import PathwayResult
 from .tools import Tools

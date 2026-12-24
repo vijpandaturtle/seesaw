@@ -38,8 +38,8 @@ A plain `uv pip install -e .` installs only Scout, Quill and the orchestrator, w
 
 | Extra | Adds | Needed for |
 |---|---|---|
-| `experiments` | torch, TransformerLens, SAELens, matplotlib | Lens, the pathways, `seesaw.interp` |
-| `lever` | [lever-interp](https://github.com/vijpandaturtle/lever-interp), pillow | Vision-language models (`SEESAW_INTERP_BACKEND=lever`); install with `experiments` |
+| `experiments` | [Lever](https://github.com/vijpandaturtle/lever-interp), torch, TransformerLens, SAELens, matplotlib | Lens and the pathways |
+| `lever` | pillow | Vision-language models (`SEESAW_INTERP_BACKEND=lever`); install with `experiments` |
 | `eval` | pytest | The eval suite and the test suite |
 | `modal` | Modal | Running Lens experiments on Modal |
 | `postgres` | psycopg | A hosted job store (`DATABASE_URL`) |
@@ -206,7 +206,7 @@ Lens chains them nominate-then-verify. An estimate or descriptive tool picks can
 
 **Vision-language models** (`lever` backend), 6 tools: `logit_lens`, `clip_direct_effects` (descriptive), and `vision_ablation`, `image_token_ablation`, `activation_patching`, `clip_head_ablation` (causal). See [Interp Backends](#interp-backends-seesaw-and-lever).
 
-The pathways use further library functions that aren't Lens tools: causal tracing, MLP patching, ROME, LEACE, probe transfer and weight-level model diffing. They're in `seesaw.interp`.
+The pathways use further library functions that aren't Lens tools: causal tracing, MLP patching, ROME, LEACE, probe transfer and weight-level model diffing. They're in `lever.text`.
 
 ---
 
@@ -237,9 +237,9 @@ print(result.to_markdown())     # one page: verdict, the evidence behind it, the
 from seesaw import experiments
 experiments.ablation("gpt2", prompts=[...], positive_tokens=[" Mary"], negative_tokens=[" John"])
 
-# The interp toolkit itself, grouped by technique
-from seesaw.interp.causal_interventions import ablation, causal_tracing
-from seesaw.interp.model_editing import rome, leace
+# The interp toolkit itself is Lever, grouped by technique
+from lever.text.causal_interventions import ablation, causal_tracing
+from lever.text.model_editing import rome, leace
 
 # Eval suite
 from seesaw import evals
@@ -247,7 +247,7 @@ evals.check_offline()
 evals.run_task(evals.load_tasks()["quill_weak_bundle_1"])
 ```
 
-`seesaw.interp` is grouped by technique: `black_box`, `causal_interventions`, `circuit_finding`, `feature_extraction`, `model_diffing`, `model_editing`, `probing`, `steering`, `visualization`. Lens's MCP tools and the pathways both wrap it. `seesaw.vlm` is the vision-language counterpart, on lever.
+`lever.text` is grouped by technique: `black_box`, `causal_interventions`, `circuit_finding`, `feature_extraction`, `model_diffing`, `model_editing`, `probing`, `steering`, `visualization`. Lens's MCP tools and the pathways both wrap it, so to fix or add a technique, change [Lever](https://github.com/vijpandaturtle/lever-interp). `seesaw.vlm` is the vision-language counterpart, on Lever's own hooks.
 
 ### Running a single stage
 
@@ -348,12 +348,12 @@ Resource: `system://status`. Prompt: `critique_instructions`.
 
 ## Interp Backends: seesaw and lever
 
-Lens runs experiments through one of two libraries, chosen per run with
-`SEESAW_INTERP_BACKEND`:
+Both backends run on [Lever](https://github.com/vijpandaturtle/lever-interp). `seesaw` uses its text tools and
+`lever` its vision-language hooks, chosen per run with `SEESAW_INTERP_BACKEND`:
 
 | Backend | Models | Library | Tools |
 |---|---|---|---|
-| `seesaw` (default) | TransformerLens text models (GPT-2, Pythia, Gemma for circuit tracing) | `seesaw.interp` | 18: patching, circuits, probes, steering, SAE features |
+| `seesaw` (default) | TransformerLens text models (GPT-2, Pythia, Gemma for circuit tracing) | `lever.text` | 18: patching, circuits, probes, steering, SAE features |
 | `lever` | Vision-language models: LLaVA, Qwen2.5-VL / Qwen3-VL, CLIP | `seesaw.vlm`, on [lever](https://github.com/vijpandaturtle/lever-interp) | 6: logit lens, vision ablation, image-token ablation, activation patching, CLIP direct effects, CLIP head ablation |
 
 ```bash
@@ -385,7 +385,6 @@ and stay on the seesaw catalog, so evals don't score lever runs yet.
 
 ```
 seesaw/          # the library and CLI: cli.py, jobs_cli.py, experiments.py, evals.py
-├── interp/      # the interp toolkit, grouped by technique (no agents)
 ├── pathways/    # the hand-coded pathways, and catalog.py (their inputs)
 └── vlm/         # vision-language tools on lever
 scout/ lens/ quill/   # the three agents, each an MCP server (layout below)

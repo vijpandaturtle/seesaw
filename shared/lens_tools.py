@@ -6,8 +6,8 @@ here once rather than in five hand-kept copies. No torch import: Scout, Quill
 and the graders run without the experiment stack.
 
 There is one catalog per interp backend, chosen with SEESAW_INTERP_BACKEND:
-`seesaw` (default) runs seesaw.interp on TransformerLens text models; `lever`
-runs seesaw.vlm on vision-language models through lever. Everything that lists
+`seesaw` (default) runs lever.text on TransformerLens text models; `lever`
+runs seesaw.vlm on vision-language models, through lever's own hooks. Everything that lists
 tools reads the active backend's catalog, so Scout never plans a GPT-2 circuit
 experiment Lens can't run on LLaVA, or the reverse.
 

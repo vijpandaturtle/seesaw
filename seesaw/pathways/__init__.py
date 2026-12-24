@@ -1,6 +1,6 @@
 """Hand-coded pathways — expert recipes that chain Lens's tools to answer an interp question.
 
-A single `seesaw.interp` function answers a narrow question ("which heads write
+A single `lever.text` function answers a narrow question ("which heads write
 the answer direction?"). A pathway is the sequence a researcher would actually
 run, where each step's output decides the next step's inputs: DLA nominates
 heads, ablation checks they're load-bearing, patching localises where the
@@ -8,7 +8,7 @@ signal enters.
 
 Pathways sit between the library and the agents:
 
-    seesaw.interp      — single techniques, pure functions
+    lever.text         — single techniques, pure functions
     lens tool registry — those techniques as tools, run in-process or on Modal
     seesaw.pathways    — fixed, hand-written chains of those tools  ← here
     lens (the graph)   — an LLM choosing tools on its own

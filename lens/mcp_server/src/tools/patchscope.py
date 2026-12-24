@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.hidden_state_decoding.patchscope."""
+"""Agent-facing wrapper over lever.text.hidden_state_decoding.patchscope."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.hidden_state_decoding import patchscope as _patchscope
+from lever.text.hidden_state_decoding import patchscope as _patchscope
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

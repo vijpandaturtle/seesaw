@@ -30,7 +30,7 @@ import torch
 
 matplotlib.use("Agg")
 
-from seesaw.interp.result import InterpResult
+from lever.text.result import InterpResult
 
 from .inputs import answer_logits, broadcast, load_image, prepare, same_size, token_id
 

@@ -1,4 +1,4 @@
-"""Notebook-friendly wrappers over seesaw.interp — the mech interp toolkit itself.
+"""Notebook-friendly wrappers over lever.text — the mech interp toolkit itself.
 
 Each function takes a model *name* (loaded and cached on first use) instead of a
 HookedTransformer instance, so a researcher can run one experiment in two lines:
@@ -11,7 +11,7 @@ HookedTransformer instance, so a researcher can run one experiment in two lines:
     r.plot_paths             # saved heatmap PNGs
 
 Requires the [experiments] extra (torch + transformer-lens). Returns the same
-InterpResult objects seesaw.interp itself produces — no agent framing (no
+InterpResult objects lever.text itself produces — no agent framing (no
 `tool`/`name`/`status`/`summary`), just `data` and `plot_paths`. This calls
 straight into the library now rather than through Lens's agent-wrapped tools:
 Lens adds a `summary` slot for its own LLM interpretation step and registers
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:  # pragma: no cover
     from pathlib import Path
 
-    from seesaw.interp.result import InterpResult
+    from lever.text.result import InterpResult
 
 __all__ = ["load_model", "logit_lens", "attention_pattern",
            "direct_logit_attribution", "ablation", "activation_patching"]
@@ -49,14 +49,14 @@ def load_model(model_name: str = "gpt2"):
 
 
 def logit_lens(model_name: str, prompts: list[str], **kwargs) -> "InterpResult":
-    from seesaw.interp.visualization import logit_lens as _logit_lens
+    from lever.text.visualization import logit_lens as _logit_lens
 
     kwargs.setdefault("output_dir", _default_output_dir())
     return _logit_lens.compute(load_model(model_name), prompts, **kwargs)
 
 
 def attention_pattern(model_name: str, prompts: list[str], **kwargs) -> "InterpResult":
-    from seesaw.interp.visualization import attention_pattern as _attention_pattern
+    from lever.text.visualization import attention_pattern as _attention_pattern
 
     kwargs.setdefault("output_dir", _default_output_dir())
     return _attention_pattern.compute(load_model(model_name), prompts, **kwargs)
@@ -65,7 +65,7 @@ def attention_pattern(model_name: str, prompts: list[str], **kwargs) -> "InterpR
 def direct_logit_attribution(model_name: str, prompts: list[str],
                              positive_tokens: list[str], negative_tokens: list[str],
                              **kwargs) -> "InterpResult":
-    from seesaw.interp.visualization import direct_logit_attribution as _dla
+    from lever.text.visualization import direct_logit_attribution as _dla
 
     kwargs.setdefault("output_dir", _default_output_dir())
     return _dla.compute(load_model(model_name), prompts,
@@ -75,7 +75,7 @@ def direct_logit_attribution(model_name: str, prompts: list[str],
 def ablation(model_name: str, prompts: list[str],
              positive_tokens: list[str], negative_tokens: list[str],
              **kwargs) -> "InterpResult":
-    from seesaw.interp.causal_interventions import ablation as _ablation
+    from lever.text.causal_interventions import ablation as _ablation
 
     kwargs.setdefault("output_dir", _default_output_dir())
     return _ablation.compute(load_model(model_name), prompts,
@@ -85,7 +85,7 @@ def ablation(model_name: str, prompts: list[str],
 def activation_patching(model_name: str, prompts: list[str], corrupted_prompts: list[str],
                         positive_tokens: list[str], negative_tokens: list[str],
                         **kwargs) -> "InterpResult":
-    from seesaw.interp.causal_interventions import activation_patching as _activation_patching
+    from lever.text.causal_interventions import activation_patching as _activation_patching
 
     kwargs.setdefault("output_dir", _default_output_dir())
     return _activation_patching.compute(load_model(model_name), prompts, corrupted_prompts,

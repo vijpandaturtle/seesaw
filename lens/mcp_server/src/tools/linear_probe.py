@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.probing.linear_probe."""
+"""Agent-facing wrapper over lever.text.probing.linear_probe."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.probing import linear_probe as _linear_probe
+from lever.text.probing import linear_probe as _linear_probe
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

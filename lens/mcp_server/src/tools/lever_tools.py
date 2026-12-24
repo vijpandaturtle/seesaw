@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from seesaw import vlm as _vlm
-from seesaw.interp.result import InterpResult
+from lever.text.result import InterpResult
 from seesaw.vlm import clip as _clip
 from seesaw.vlm import interventions as _iv
 from seesaw.vlm import logit_lens as _lens

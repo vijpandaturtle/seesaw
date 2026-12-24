@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.visualization.direct_logit_attribution.
+"""Agent-facing wrapper over lever.text.visualization.direct_logit_attribution.
 
 The real computation lives in the library; this just adapts its InterpResult
 into the ExperimentResult shape Lens's graph and Quill expect.
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.visualization import direct_logit_attribution as _dla
+from lever.text.visualization import direct_logit_attribution as _dla
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

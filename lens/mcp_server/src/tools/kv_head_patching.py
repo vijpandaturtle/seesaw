@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.causal_interventions.kv_head_patching."""
+"""Agent-facing wrapper over lever.text.causal_interventions.kv_head_patching."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.causal_interventions import kv_head_patching as _kv_head_patching
+from lever.text.causal_interventions import kv_head_patching as _kv_head_patching
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.causal_interventions.ablation.
+"""Agent-facing wrapper over lever.text.causal_interventions.ablation.
 
 The real computation lives in the library; this just adapts its InterpResult
 into the ExperimentResult shape Lens's graph and Quill expect.
@@ -9,7 +9,7 @@ from typing import Literal
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.causal_interventions import ablation as _ablation
+from lever.text.causal_interventions import ablation as _ablation
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

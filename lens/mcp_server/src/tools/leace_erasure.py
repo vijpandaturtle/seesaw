@@ -12,9 +12,9 @@ from pathlib import Path
 import torch
 from transformer_lens import HookedTransformer
 
-from seesaw.interp._helpers import tokens_to_ids
-from seesaw.interp.metrics import last_positions, logit_diff
-from seesaw.interp.model_editing import leace as _leace
+from lever.text._helpers import tokens_to_ids
+from lever.text.metrics import last_positions, logit_diff
+from lever.text.model_editing import leace as _leace
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

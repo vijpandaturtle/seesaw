@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.circuit_finding.circuit_tracing.
+"""Agent-facing wrapper over lever.text.circuit_finding.circuit_tracing.
 
 Attribution graphs come from Neuronpedia, which generates them for a few
 models (GRAPH_MODELS). A plan on one of them is traced on that model; any
@@ -15,8 +15,8 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.circuit_finding import circuit_tracing as _circuit_tracing
-from seesaw.interp.feature_extraction.neuronpedia import NeuronpediaError
+from lever.text.circuit_finding import circuit_tracing as _circuit_tracing
+from lever.text.feature_extraction.neuronpedia import NeuronpediaError
 
 from ..config import NEURONPEDIA_PUBLISH, PLOTS_DIR
 from ..models.schemas import ExperimentResult

@@ -3,7 +3,7 @@
 Intervening on activations to test whether a component is actually load-bearing.
 
 ## Already built
-The real computation lives in `seesaw/interp/causal_interventions/` (pure
+The real computation lives in `lever/text/causal_interventions/` (pure
 functions, no agent framing); this folder's sibling files (`../ablation.py`,
 `../activation_patching.py`) are the thin wrappers that call into the library
 and adapt the result for Lens's agent loop.
@@ -16,7 +16,7 @@ and adapt the result for Lens's agent loop.
 
 ## Not yet implemented
 New techniques here get built the same way: the real logic goes in
-`seesaw/interp/causal_interventions/<name>.py` (returns an `InterpResult`),
+`lever/text/causal_interventions/<name>.py` (returns an `InterpResult`),
 and a thin `run_<name>` wrapper goes in `lens/mcp_server/src/tools/<name>.py`
 (adapts it into an `ExperimentResult`), registered in `TOOL_REGISTRY` and
 catalogued in `shared/lens_tools.py` (tests/test_lens_tools.py checks the two agree).

@@ -43,7 +43,7 @@ from pathlib import Path
 import torch
 from transformer_lens import HookedTransformer
 
-from seesaw.interp._helpers import parse_head, top_heads
+from lever.text._helpers import parse_head, top_heads
 
 from .result import PathwayResult
 from .tools import Tools

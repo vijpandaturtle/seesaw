@@ -27,8 +27,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Lens's TransformerLens experiment tools (the GPU-adjacent stack)
+# Lens's experiment tools: Lever, and what it runs text models on
 experiments = [
+    "lever-interp[text] @ git+https://github.com/vijpandaturtle/lever-interp.git",
     "torch",
     "numpy",
     "matplotlib",
@@ -37,9 +38,8 @@ experiments = [
     "sae-lens",
 ]
 # The lever interp backend (SEESAW_INTERP_BACKEND=lever): vision-language
-# models through lever. Needs [experiments] too, for torch and the plots.
+# models. Needs [experiments] too, which installs lever itself.
 lever = [
-    "lever-interp @ git+https://github.com/vijpandaturtle/lever-interp.git",
     "pillow",
 ]
 # The eval suite and the test suite

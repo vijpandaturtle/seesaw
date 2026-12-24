@@ -1,6 +1,6 @@
 """Turning a library InterpResult into the ExperimentResult Lens's graph and Quill expect."""
 
-from seesaw.interp.result import InterpResult
+from lever.text.result import InterpResult
 
 from ..models.schemas import ExperimentResult
 

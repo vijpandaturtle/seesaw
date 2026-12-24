@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.black_box.counterfactual."""
+"""Agent-facing wrapper over lever.text.black_box.counterfactual."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.black_box import counterfactual as _counterfactual
+from lever.text.black_box import counterfactual as _counterfactual
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

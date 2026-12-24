@@ -31,7 +31,7 @@ from lens.mcp_server.src.tools.directional_ablation import run_directional_ablat
 from lens.mcp_server.src.tools.facts import run_rome_edits  # noqa: E402
 from lens.mcp_server.src.tools.features import run_feature_lookup  # noqa: E402
 from lens.mcp_server.src.tools.leace_erasure import run_leace_erasure  # noqa: E402
-from seesaw.interp.feature_extraction import neuronpedia  # noqa: E402
+from lever.text.feature_extraction import neuronpedia  # noqa: E402
 from seesaw.pathways import (  # noqa: E402
     circuit_discovery, concept_direction, editing_comparison, factual_recall, feature_explain,
     model_diffing, probe_monitor, spurious_audit,

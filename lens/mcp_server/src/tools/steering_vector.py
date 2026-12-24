@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.steering.steering_vector.
+"""Agent-facing wrapper over lever.text.steering.steering_vector.
 
 An agent can't hand over a d_model-sized vector, so the direction is built
 here from prompt sets: mean(fit_prompts) - mean(fit_counterfactual_prompts)
@@ -13,8 +13,8 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.probing import linear_probe as _linear_probe
-from seesaw.interp.steering import steering_vector as _steering_vector
+from lever.text.probing import linear_probe as _linear_probe
+from lever.text.steering import steering_vector as _steering_vector
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

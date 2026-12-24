@@ -1,10 +1,10 @@
-"""Agent-facing wrapper over seesaw.interp.circuit_finding.circuit_evaluation."""
+"""Agent-facing wrapper over lever.text.circuit_finding.circuit_evaluation."""
 
 from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.circuit_finding import circuit_evaluation as _circuit_evaluation
+from lever.text.circuit_finding import circuit_evaluation as _circuit_evaluation
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.model_editing.directional_ablation.
+"""Agent-facing wrapper over lever.text.model_editing.directional_ablation.
 
 The direction is mean(fit_prompts) - mean(fit_counterfactual_prompts) at
 `layer` (the linear probe's best layer if not given), built here for the
@@ -13,10 +13,10 @@ from pathlib import Path
 import torch
 from transformer_lens import HookedTransformer
 
-from seesaw.interp._helpers import tokens_to_ids
-from seesaw.interp.metrics import last_positions, logit_diff
-from seesaw.interp.model_editing import directional_ablation as _directional_ablation
-from seesaw.interp.probing import linear_probe as _linear_probe
+from lever.text._helpers import tokens_to_ids
+from lever.text.metrics import last_positions, logit_diff
+from lever.text.model_editing import directional_ablation as _directional_ablation
+from lever.text.probing import linear_probe as _linear_probe
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

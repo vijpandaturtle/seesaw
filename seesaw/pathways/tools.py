@@ -27,7 +27,7 @@ import json
 from functools import cached_property
 from pathlib import Path
 
-from seesaw.interp.result import InterpResult
+from lever.text.result import InterpResult
 
 
 class ToolFailed(RuntimeError):

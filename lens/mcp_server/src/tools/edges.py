@@ -4,8 +4,8 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.circuit_finding import edge_attribution_patching as _eap
-from seesaw.interp.circuit_finding import path_patching as _path_patching
+from lever.text.circuit_finding import edge_attribution_patching as _eap
+from lever.text.circuit_finding import path_patching as _path_patching
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

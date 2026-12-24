@@ -33,7 +33,7 @@ APP_NAME = os.environ.get("SEESAW_MODAL_APP") or "seesaw-lens"
 # by model size (config.settings.gpu_for): an A10G holds float32 models up to
 # about 4B parameters, an A100-80GB the 7Bs. Larger models want more memory
 # for TransformerLens activation caching than for the weights themselves —
-# see MAX_SWEEP_ROWS in seesaw/interp/_helpers.py for the knob that bounds it.
+# see MAX_SWEEP_ROWS in lever/text/_helpers.py for the knob that bounds it.
 GPU = "A10G"
 
 # Gemma and Llama are gated on Hugging Face: the token comes from this Modal
@@ -44,6 +44,7 @@ CACHE_DIR = "/cache"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
+    .apt_install("git")  # lever-interp installs from GitHub
     .pip_install(
         "torch",
         "numpy",
@@ -52,6 +53,7 @@ image = (
         "transformer-lens==3.5.1",
         "transformers==5.12.1",
         "sae-lens==6.44.4",  # feature_attribution / feature_clamping load SAEs
+        "lever-interp[text] @ git+https://github.com/vijpandaturtle/lever-interp.git",
         # Pulled in by the import chain rather than by the tools themselves:
         # config/settings.py calls load_dotenv, models/schemas.py uses pydantic.
         "python-dotenv",
@@ -61,8 +63,7 @@ image = (
     # secret the deploy did (Modal re-imports this file inside it).
     .env({"HF_HOME": CACHE_DIR, "MPLCONFIGDIR": "/tmp/mpl",
           "SEESAW_MODAL_APP": APP_NAME, "SEESAW_HF_SECRET": HF_SECRET})
-    # The tools and their helpers, without the agent/LLM layer. Lens's tools
-    # are thin wrappers over seesaw.interp, so the library has to ship too.
+    # The tools and their helpers, without the agent/LLM layer.
     .add_local_python_source("lens", "seesaw", "shared")
 )
 

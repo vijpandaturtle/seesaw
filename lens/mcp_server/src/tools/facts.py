@@ -11,8 +11,8 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.causal_interventions import causal_tracing as _causal_tracing
-from seesaw.interp.model_editing import rome as _rome
+from lever.text.causal_interventions import causal_tracing as _causal_tracing
+from lever.text.model_editing import rome as _rome
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult
