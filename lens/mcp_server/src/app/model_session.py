@@ -46,8 +46,8 @@ def retire_model(model_name: str, model) -> None:
 def get_model(model_name: str):
     """Load the model for the active interp backend, caching it after first load.
 
-    seesaw: a TransformerLens HookedTransformer. lever: a lever handle around
-    the unmodified Hugging Face model (seesaw.vlm.load picks VLM or CLIP).
+    seesaw: a TransformerLens HookedTransformer. lever: a lever.Model around
+    the unmodified Hugging Face model.
 
     Note: use_attn_result is intentionally NOT set — it conflicts with
     refactor_factored_attn_matrices. Tools that need per-head outputs use

@@ -23,23 +23,19 @@ from __future__ import annotations
 
 
 def load(model_name: str):
-    """Load a checkpoint through lever: CLIP as a `lever.CLIP`, anything else as a `lever.VLM`.
-
-    Chosen by the checkpoint's own config rather than its name, so fine-tunes of
-    a known architecture load without a lookup table.
-    """
+    """Load a checkpoint as a `lever.Model`, with the adapter its own config calls for."""
     import lever
-    from transformers import AutoConfig
 
-    if AutoConfig.from_pretrained(model_name).model_type == "clip":
-        return lever.load_clip(model_name)
-    return lever.load_vlm(model_name)
+    return lever.load(model_name)
 
 
 def is_clip(model) -> bool:
-    import lever
+    return model.model_type == "clip"
 
-    return isinstance(model, lever.CLIP)
+
+def is_vlm(model) -> bool:
+    """Whether it has a language model to answer with (SigLIP, like CLIP, doesn't)."""
+    return "lm" in model.towers
 
 
 def model_label(model) -> str:

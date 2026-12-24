@@ -20,7 +20,7 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("lever")
 transformers = pytest.importorskip("transformers")
 
-from lever import CLIP, label_probs, wrap_model  # noqa: E402
+import lever  # noqa: E402
 from PIL import Image  # noqa: E402
 from transformers import CLIPConfig, CLIPModel, LlavaConfig, LlavaForConditionalGeneration  # noqa: E402
 
@@ -40,7 +40,7 @@ def vlm():
     torch.manual_seed(0)
     cfg = LlavaConfig(vision_config=TINY_VIT | dict(model_type="clip_vision_model"),
                       text_config=TEXT | dict(model_type="llama", vocab_size=32064), image_token_id=32000)
-    return wrap_model(LlavaForConditionalGeneration(cfg).eval())
+    return lever.wrap(LlavaForConditionalGeneration(cfg).eval())
 
 
 @pytest.fixture(autouse=True)
@@ -74,12 +74,14 @@ def tiny_clip():
         for n, p in model.named_parameters():
             if "layer_norm" in n or "layrnorm" in n or n.endswith("bias"):
                 p.add_(0.1 * torch.randn_like(p))
-    clip = CLIP(model, None)
+    clip = lever.wrap(model)
     labels = torch.nn.functional.normalize(torch.randn(3, 16, generator=torch.Generator().manual_seed(1)), dim=-1)
-    clip.pixels = lambda image: torch.randn(1, 3, 32, 32, generator=torch.Generator().manual_seed(
-        int.from_bytes(bytes(image.getpixel((0, 0))))))
-    clip.encode_text = lambda texts: labels[: len(texts)]
-    return clip
+    patch = pytest.MonkeyPatch()       # no processor: pixels seeded by the image's colour, fixed label embeddings
+    patch.setattr(vclip, "_pixels", lambda _clip, ref: torch.randn(1, 3, 32, 32, generator=torch.Generator().manual_seed(
+        int.from_bytes(bytes(vinputs.load_image(ref).getpixel((0, 0)))))))
+    patch.setattr(vclip, "_label_embeddings", lambda _clip, texts: labels[: len(texts)])
+    yield clip
+    patch.undo()
 
 
 # ── image references ──────────────────────────────────────────────────────────
@@ -107,7 +109,7 @@ def test_broadcast():
 
 def test_logit_lens_last_layer_is_the_model_output(vlm, tmp_path):
     r = logit_lens.compute(vlm, PROMPTS, ["solid:red"], POS, NEG, tmp_path)
-    assert len(r.data["layer_logit_diffs"]) == vlm.n_layers
+    assert len(r.data["layer_logit_diffs"]) == vlm.n_layers("lm")
     assert r.data["layer_logit_diffs"][-1] == pytest.approx(r.data["final_logit_diff"], abs=1e-3)
     assert r.data["image_token_top_tokens"]
     json.dumps(r.data)
@@ -142,17 +144,16 @@ def test_patching_identical_images_has_nothing_to_recover(vlm, tmp_path):
 
 
 def test_clip_direct_effects_add_up_to_the_label_logits(tiny_clip, tmp_path):
-    from lever import decompose_image_embedding
-
     r = vclip.direct_effects(tiny_clip, ["a", "b", "c"], ["solid:red", "solid:green"], tmp_path)
-    assert len(r.data["head_grid"]) == tiny_clip.n_layers
+    assert len(r.data["head_grid"]) == tiny_clip.n_layers("vision")
     # The prediction read off the summed contributions is the model's own.
-    img = vinputs.load_image("solid:red")
-    probs = label_probs(tiny_clip, tiny_clip.encode_image(tiny_clip.pixels(img)), tiny_clip.encode_text(["a", "b", "c"]))[0]
+    pv, labels = vclip._pixels(tiny_clip, "solid:red"), vclip._label_embeddings(tiny_clip, ["a", "b", "c"])
+    model = tiny_clip.model
+    emb = model.visual_projection(model.vision_model(pixel_values=pv).pooler_output)
+    probs = (model.logit_scale.exp() * torch.nn.functional.normalize(emb, dim=-1) @ labels.T).softmax(-1)[0]
     assert r.data["predictions"][0]["label"] == "abc"[int(probs.argmax())]
     assert r.data["predictions"][0]["prob"] == pytest.approx(probs.max().item(), abs=1e-3)
-    comps, _ = decompose_image_embedding(tiny_clip, tiny_clip.pixels(img))
-    emb = tiny_clip.model.visual_projection(tiny_clip.vision(pixel_values=tiny_clip.pixels(img)).pooler_output)
+    comps, _ = lever.decompose_image_embedding(tiny_clip, pv)
     assert torch.allclose(comps.sum(1), emb, atol=1e-4)
 
 

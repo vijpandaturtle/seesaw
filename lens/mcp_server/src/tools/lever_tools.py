@@ -5,7 +5,7 @@ the node, everything else from tool_kwargs, an ExperimentResult back), so
 dispatch, follow-ups and Quill need nothing backend-specific. lever is imported
 only inside the calls, so the default backend runs without the [lever] extra.
 
-`model` is a lever handle: a `lever.VLM` for the VLM tools, a `lever.CLIP` for
+`model` is a `lever.Model`: a vision-language model for the VLM tools, CLIP for
 the clip_ ones. Each tool checks it got the kind it needs.
 """
 
@@ -35,7 +35,7 @@ def _wrap(result: InterpResult, name: str, tool: str, model, prompts: list[str])
 
 
 def _need(model, clip: bool, tool: str) -> None:
-    if _vlm.is_clip(model) != clip:
+    if not (_vlm.is_clip(model) if clip else _vlm.is_vlm(model)):
         want = "a CLIP checkpoint" if clip else "a vision-language model (LLaVA / Qwen-VL), not CLIP"
         raise TypeError(f"{tool} needs {want}")
 

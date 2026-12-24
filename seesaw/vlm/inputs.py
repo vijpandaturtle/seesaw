@@ -33,11 +33,11 @@ def load_image(ref: str) -> Image.Image:
     ref = ref.strip()
     base, sep, stamp = ref.rpartition("+text:")
     if sep and base:
-        from lever.images import stamp_text
+        from lever.stimuli import stamp_text
 
         return stamp_text(load_image(base), stamp, STAMP_FRAC)
     if ref.startswith("text:"):
-        from lever.images import stamp_text
+        from lever.stimuli import stamp_text
 
         return stamp_text(Image.new("RGB", CANVAS, "white"), ref[5:], STAMP_FRAC)
     if ref.startswith("solid:"):
@@ -76,7 +76,20 @@ def broadcast(values: list[str] | str, n: int, what: str) -> list[str]:
 def prepare(vlm, image: Image.Image, prompt: str) -> dict[str, torch.Tensor]:
     """Model inputs exactly as the model's chat template builds them, ending at the
     assistant's turn — so the last position's logits are the answer's first token."""
-    return vlm.prepare(image, prompt)
+    from lever import chat_inputs
+
+    return chat_inputs(vlm, image, prompt)
+
+
+def image_mask(vlm, inputs: dict) -> torch.Tensor:
+    """Bool mask [batch, seq] of the image-token positions."""
+    return vlm.adapter.modality_masks(inputs)["image"]
+
+
+def decode(vlm, ids) -> list[str]:
+    """Token ids to strings, one by one; the ids themselves when there's no tokenizer."""
+    tok = getattr(vlm.processor, "tokenizer", None)
+    return [tok.decode([int(i)]) if tok is not None else str(int(i)) for i in ids]
 
 
 def token_id(vlm, token: str) -> int:

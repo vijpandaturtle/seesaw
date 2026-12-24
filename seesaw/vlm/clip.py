@@ -20,7 +20,6 @@ Head names follow seesaw's convention, "L<layer>H<head>", e.g. "L11H4".
 from __future__ import annotations
 
 import re
-from contextlib import contextmanager
 from pathlib import Path
 
 import matplotlib
@@ -48,11 +47,29 @@ def _parse_head(name: str) -> tuple[int, int]:
     return int(m[1]), int(m[2])
 
 
+def _pixels(clip, ref: str) -> torch.Tensor:
+    from lever import pixels
+
+    return pixels(clip, load_image(ref))
+
+
+def _label_embeddings(clip, labels: list[str]) -> torch.Tensor:
+    """Unit-norm text embeddings [n_labels, d]."""
+    from lever.evaluate.readouts import encode_text
+
+    return encode_text(clip, clip.processor.tokenizer, labels)
+
+
+def _scale(clip) -> float:
+    return clip.model.logit_scale.exp().item()
+
+
 def _scores(clip, text: torch.Tensor, pv: torch.Tensor) -> torch.Tensor:
     """Label probabilities [n_labels] for one preprocessed image."""
-    from lever import label_probs
-
-    return label_probs(clip, clip.encode_image(pv), text)[0].cpu()
+    with clip.record(["vision.out"]) as cache:
+        clip.model.get_image_features(pixel_values=pv)
+    emb = cache["vision.out"][0]
+    return (_scale(clip) * (emb / emb.norm()) @ text.T).softmax(-1).cpu()
 
 
 @torch.no_grad()
@@ -60,15 +77,16 @@ def direct_effects(clip, prompts: list[str], images: list[str], output_dir: Path
     from lever import decompose_image_embedding
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    text = clip.encode_text(prompts)
-    grid = torch.zeros(clip.n_layers, clip.n_heads)
+    text = _label_embeddings(clip, prompts)
+    n_layers, n_heads = clip.n_layers("vision"), clip.tower("vision").n_heads
+    grid = torch.zeros(n_layers, n_heads)
     totals: dict[str, float] = {}
     predictions = []
     for ref in images:
-        pv = clip.pixels(load_image(ref))
+        pv = _pixels(clip, ref)
         comps, names = decompose_image_embedding(clip, pv)       # [1, n, d], sums to the embedding
         emb = comps.sum(1)
-        contrib = clip.logit_scale * (comps[0] @ text.T) / emb.norm()   # [n, labels]: sums to the label logits
+        contrib = _scale(clip) * (comps[0] @ text.T) / emb.norm()   # [n, labels]: sums to the label logits
         logits = contrib.sum(0)
         pred = int(logits.argmax())
         probs = logits.softmax(-1)
@@ -85,7 +103,7 @@ def direct_effects(clip, prompts: list[str], images: list[str], output_dir: Path
     top_heads = [k for k, v in sorted(((k, v) for k, v in totals.items() if re.fullmatch(r"L\d+H\d+", k)),
                                       key=lambda kv: -kv[1])[:TOP_K]]
 
-    fig, ax = plt.subplots(figsize=(max(5, 0.45 * clip.n_heads + 2), max(4, 0.35 * clip.n_layers + 1)))
+    fig, ax = plt.subplots(figsize=(max(5, 0.45 * n_heads + 2), max(4, 0.35 * n_layers + 1)))
     lim = grid.abs().max().item() or 1.0
     im = ax.imshow(grid.numpy(), cmap="RdBu", vmin=-lim, vmax=lim, aspect="auto")
     ax.set_xlabel("Head")
@@ -109,43 +127,36 @@ def direct_effects(clip, prompts: list[str], images: list[str], output_dir: Path
     )
 
 
-@contextmanager
 def _zero_heads(clip, heads: list[tuple[int, int]]):
-    """Zero each head's slice of the attention output projection's input, at every position."""
-    d_head = clip.layers[0].self_attn.out_proj.in_features // clip.n_heads
+    """Zero these heads' outputs at every position, while the block runs."""
     by_layer: dict[int, list[int]] = {}
     for l, h in heads:
         by_layer.setdefault(l, []).append(h)
 
-    def hook(hs):
-        def pre(_m, args):
-            z = args[0].clone()
-            for h in hs:
-                z[..., h * d_head:(h + 1) * d_head] = 0
-            return (z, *args[1:])
-        return pre
+    def zero(hs):
+        def fn(z):                      # [batch, tokens, heads, d_head]
+            z = z.clone()
+            z[..., hs, :] = 0
+            return z
+        return fn
 
-    handles = [clip.layers[l].self_attn.out_proj.register_forward_pre_hook(hook(hs)) for l, hs in by_layer.items()]
-    try:
-        yield
-    finally:
-        for h in handles:
-            h.remove()
+    return clip.patch({f"vision.blocks.{l}.attn.z": zero(hs) for l, hs in by_layer.items()})
 
 
 @torch.no_grad()
 def head_ablation(clip, prompts: list[str], images: list[str], heads: list[str], output_dir: Path) -> InterpResult:
     output_dir.mkdir(parents=True, exist_ok=True)
     parsed = [_parse_head(h) for h in heads]
+    n_layers, n_heads = clip.n_layers("vision"), clip.tower("vision").n_heads
     for l, h in parsed:
-        if l >= clip.n_layers or h >= clip.n_heads:
-            raise ValueError(f"L{l}H{h} is out of range for {clip.n_layers} layers x {clip.n_heads} heads")
-    text = clip.encode_text(prompts)
+        if l >= n_layers or h >= n_heads:
+            raise ValueError(f"L{l}H{h} is out of range for {n_layers} layers x {n_heads} heads")
+    text = _label_embeddings(clip, prompts)
     conditions = [(h, [p]) for h, p in zip(heads, parsed)] + [("all together", parsed)]
     drop = {c: 0.0 for c, _ in conditions}
     flips = {c: 0 for c, _ in conditions}
     for ref in images:
-        pv = clip.pixels(load_image(ref))
+        pv = _pixels(clip, ref)
         base = _scores(clip, text, pv)
         pred = int(base.argmax())
         for cond, hs in conditions:

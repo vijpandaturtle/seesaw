@@ -1,6 +1,6 @@
 """Causal tools for VLMs: does the answer need the image, when is it read, and where does it flow?
 
-All three change the forward pass with `lever.patch_output` and measure
+All three change the forward pass with Lever's `Model.patch` and measure
 logit(positive) - logit(negative) at the answer position. Everything downstream
 of the edit recomputes, so these are total effects, not direct ones.
 
@@ -32,7 +32,7 @@ matplotlib.use("Agg")
 
 from lever.text.result import InterpResult
 
-from .inputs import answer_logits, broadcast, load_image, prepare, same_size, token_id
+from .inputs import answer_logits, broadcast, image_mask, load_image, prepare, same_size, token_id
 
 # A clean-vs-baseline gap smaller than this (logits) is too small to normalise against.
 MIN_GAP = 0.1
@@ -64,7 +64,7 @@ def _ablate(kind: str):
 
 
 def _deepstack(vlm) -> bool:
-    return getattr(vlm.model.config, "model_type", "") == "qwen3_vl"
+    return "deepstack" in vlm.towers
 
 
 def _ylabel(positive_tokens, negative_tokens) -> str:
@@ -83,15 +83,13 @@ def vision_ablation(
     ablation_type: Literal["zero", "mean"] = "mean",
 ) -> InterpResult:
     """Remove the vision tower's output and measure how much of the answer goes with it."""
-    from lever import patch_output
-
     output_dir.mkdir(parents=True, exist_ok=True)
     images, pos, neg = _setup(vlm, prompts, images, positive_tokens, negative_tokens)
     clean, ablated = [], []
     for prompt, ref, p, q in zip(prompts, images, pos, neg):
         inputs = prepare(vlm, load_image(ref), prompt)
         clean.append(_ld(vlm, inputs, p, q))
-        with patch_output(vlm.projector, _ablate(ablation_type)):
+        with vlm.patch({"projector.out": _ablate(ablation_type)}):
             ablated.append(_ld(vlm, inputs, p, q))
 
     mc, ma = sum(clean) / len(clean), sum(ablated) / len(ablated)
@@ -140,19 +138,17 @@ def image_token_ablation(
     output_dir: Path,
 ) -> InterpResult:
     """Wipe the image tokens after each LM layer: by which layer has the answer read what it needs?"""
-    from lever import patch_output
-
     output_dir.mkdir(parents=True, exist_ok=True)
     images, pos, neg = _setup(vlm, prompts, images, positive_tokens, negative_tokens)
-    L = vlm.n_layers
+    L = vlm.n_layers("lm")
     clean, no_image, by_layer = [], [], torch.zeros(len(prompts), L)
     for k, (prompt, ref, p, q) in enumerate(zip(prompts, images, pos, neg)):
         inputs = prepare(vlm, load_image(ref), prompt)
-        mask = vlm.image_mask(inputs["input_ids"])
+        mask = image_mask(vlm, inputs)
         if not mask.any():
             raise ValueError("no image tokens in the input; is this a vision-language model?")
         clean.append(_ld(vlm, inputs, p, q))
-        with patch_output(vlm.projector, _ablate("mean")):
+        with vlm.patch({"projector.out": _ablate("mean")}):
             no_image.append(_ld(vlm, inputs, p, q))
 
         def wipe(x, m=mask):
@@ -161,7 +157,7 @@ def image_token_ablation(
             return x
 
         for i in range(L):
-            with patch_output(vlm.lm_layers[i], wipe):
+            with vlm.patch({f"lm.blocks.{i}.resid_post": wipe}):
                 by_layer[k, i] = _ld(vlm, inputs, p, q)
 
     mc, mn = sum(clean) / len(clean), sum(no_image) / len(no_image)
@@ -213,13 +209,10 @@ def activation_patching(
     output_dir: Path,
 ) -> InterpResult:
     """Patch clean LM residuals into a corrupted-image run, per layer and position group."""
-    from lever import patch_output, record
-
     output_dir.mkdir(parents=True, exist_ok=True)
     images, pos, neg = _setup(vlm, prompts, images, positive_tokens, negative_tokens)
     corrupted_images = broadcast(corrupted_images, len(prompts), "corrupted image")
-    L = vlm.n_layers
-    points = {f"lm.{i}": layer for i, layer in enumerate(vlm.lm_layers)}
+    L = vlm.n_layers("lm")
     clean, corrupt = [], []
     patched = torch.zeros(len(prompts), len(GROUPS), L)
     for k, (prompt, ref, cref, p, q) in enumerate(zip(prompts, images, corrupted_images, pos, neg)):
@@ -229,23 +222,23 @@ def activation_patching(
         if c_in["input_ids"].shape != x_in["input_ids"].shape:
             raise ValueError(f"clean and corrupted inputs differ in length ({c_in['input_ids'].shape[-1]} vs "
                              f"{x_in['input_ids'].shape[-1]}); positions can't be aligned for patching")
-        img_mask = vlm.image_mask(c_in["input_ids"])
+        img_mask = image_mask(vlm, c_in)
         answer = torch.zeros_like(img_mask)
         answer[:, -1] = True
         masks = {"image": img_mask, "text": ~img_mask & ~answer, "answer": answer}
 
-        with record(points) as cache:
+        with vlm.record(["lm.blocks.*.resid_post"]) as cache:
             clean.append(_ld(vlm, c_in, p, q))
         corrupt.append(_ld(vlm, x_in, p, q))
         for g, group in enumerate(GROUPS):
             m = masks[group]
             for i in range(L):
-                def put(x, src=cache[f"lm.{i}"], m=m):
+                def put(x, src=cache[f"lm.blocks.{i}.resid_post"], m=m):
                     x = x.clone()
                     x[m] = src[m].to(x.dtype)
                     return x
 
-                with patch_output(vlm.lm_layers[i], put):
+                with vlm.patch({f"lm.blocks.{i}.resid_post": put}):
                     patched[k, g, i] = _ld(vlm, x_in, p, q)
 
     mc, mx = sum(clean) / len(clean), sum(corrupt) / len(corrupt)
