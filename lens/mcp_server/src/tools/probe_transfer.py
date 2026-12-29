@@ -1,4 +1,4 @@
-"""Agent-facing wrapper over seesaw.interp.probing.transfer.
+"""Agent-facing wrapper over lever.text.probing.transfer.
 
 The second class is `counterfactual_prompts`, as in linear_probe, so a plan's
 prompt pairs route here the same way.
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from transformer_lens import HookedTransformer
 
-from seesaw.interp.probing import transfer as _transfer
+from lever.text.probing import transfer as _transfer
 
 from ..config import PLOTS_DIR
 from ..models.schemas import ExperimentResult

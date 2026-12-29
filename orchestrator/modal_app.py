@@ -28,12 +28,14 @@ ARTIFACTS_DIR = "/artifacts"
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
+    .apt_install("git")  # lever-interp installs from GitHub
     # Lens's graph runs here even though its experiments don't: run_experiment
     # imports TOOL_REGISTRY, and reading a tool's signature means importing the
     # module, which imports torch and matplotlib. CPU wheels only — the actual
     # forward passes happen on the GPU app, so this never touches a device.
     .pip_install(
         "torch",
+        "torchvision",  # lever needs it; from the same index, so it matches torch
         index_url="https://download.pytorch.org/whl/cpu",
     )
     .pip_install(
@@ -43,6 +45,9 @@ image = (
         # which Lens and the pathways are written against.
         "transformer-lens==3.5.1",
         "transformers==5.12.1",
+        # feature_explain's SAE.
+        "sae-lens==6.44.4",
+        "lever-interp[text] @ git+https://github.com/vijpandaturtle/lever-interp.git",
     )
     .pip_install(
         "python-dotenv",
@@ -73,8 +78,7 @@ image = (
             "MPLCONFIGDIR": "/tmp/mpl",
         }
     )
-    # seesaw: the pathways, their catalog (Scout's input checks) and the
-    # interp library they call.
+    # seesaw: the pathways and their catalog (Scout's input checks).
     .add_local_python_source("scout", "quill", "lens", "orchestrator", "shared", "seesaw")
 )
 

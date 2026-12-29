@@ -6,18 +6,20 @@ import contextlib
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
-from seesaw.interp.result import InterpResult
 from shared.evidence import assess
 
+if TYPE_CHECKING:  # Lever needs torch; the core install has neither
+    from lever.text.result import InterpResult
+
 # Steps named after something other than the tool they ran.
-_STEP_TOOLS = {"steering": "steering_vector"}
+_STEP_TOOLS = {"ablation_sweep": "ablation", "steering": "steering_vector"}
 
 # Called as each step's result is recorded: (pathway, step, result, seconds
 # since the previous step was recorded). The job worker listens to put
 # pathway steps on a job's timeline as they happen.
-StepListener = Callable[[str, str, InterpResult, float], None]
+StepListener = Callable[[str, str, "InterpResult", float], None]
 _listeners: list[StepListener] = []
 
 

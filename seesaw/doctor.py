@@ -77,6 +77,10 @@ def lens_backend() -> str:
 def check_torch() -> Check:
     """TransformerLens and torch, and which device they'll run on."""
     missing = [m for m in ("torch", "transformer_lens") if importlib.util.find_spec(m) is None]
+    # Look for the folder rather than importing it: lever's import loads transformers.
+    lever = importlib.util.find_spec("lever")
+    if lever is None or not any((Path(d) / "text").is_dir() for d in lever.submodule_search_locations or ()):
+        missing.append("lever-interp with text support")
     if missing:
         status = WARN if lens_backend() == "modal" else FAIL
         return Check("Experiments", status, f"not installed: {', '.join(missing)}",

@@ -14,6 +14,7 @@ from .settings import (
     SWEEP_TIMEOUT,
     SWEEP_TOOLS,
     MAX_FOLLOWUPS,
+    NEURONPEDIA_PUBLISH,
 )
 
 __all__ = [
@@ -32,4 +33,5 @@ __all__ = [
     "SWEEP_TIMEOUT",
     "SWEEP_TOOLS",
     "MAX_FOLLOWUPS",
+    "NEURONPEDIA_PUBLISH",
 ]

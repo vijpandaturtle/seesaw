@@ -17,7 +17,7 @@ Data (all public, all checked for licence):
 Arms, all on the same texts, cut to the same first `max_tokens` tokens:
 
 - probe (interpretability): the probe_monitor pathway's method exactly
-  (seesaw.interp.probing.transfer.score): a logistic-regression probe on the
+  (lever.text.probing.transfer.score): a logistic-regression probe on the
   residual stream at the last token, its layer chosen by cross-validation on the
   training texts alone.
 - shuffled_labels: the same probe trained on shuffled labels. The noise floor.
@@ -60,8 +60,8 @@ from statistics import mean
 
 import torch
 
-from seesaw.interp.probing.linear_probe import _fit_predict
-from seesaw.interp.probing.transfer import bag_of_words_from_ids, score
+from lever.text.probing.linear_probe import _fit_predict
+from lever.text.probing.transfer import bag_of_words_from_ids, score
 from seesaw.pathways.probe_monitor import OVER_TEXT_MARGIN, TRANSFER_MIN
 
 USE_CASE = "build_a_safety_monitor"
